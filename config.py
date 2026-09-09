@@ -139,3 +139,68 @@ ALERT_TRIGGER_LEVEL = 3
 
 # ─── VALIDATION ───────────────────────────────────────────────────────────────
 DETECTION_THRESHOLD = 0.5   # P > 0.5 → predicted positive
+
+# ─── SPATIAL ZONING SYSTEM (Phase: 1km grid + contiguous zones) ──────────────
+# Selected state is configurable — change STATE_OF_INTEREST to re-target any
+# Northeastern state without code changes. The whole system derives its bbox
+# and data extent from this single parameter where possible.
+
+# Which NE state to zone.  Must match a state name in the boundary source.
+STATE_OF_INTEREST = "Arunachal Pradesh"
+
+# Analysis grid: true metric cells generated in a projected (metric) CRS,
+# NOT by adding 0.01 degrees.  Cells are clipped to the real state polygon.
+GRID_SIZE_METERS       = 1000        # 1 km x 1 km
+CONNECTIVITY           = 8           # 4 or 8 — neighbour rule for zone adjacency
+GRID_MIN_AREA_FRACTION = 0.30        # cell retained if polygon >= 30% of full cell
+
+# Projected CRS in which the metric grid is built, aggregated and zoned.
+# Arunachal Pradesh: UTM zone 46N (EPSG:32646) covers 90–96 °E (state centroid);
+# documented in the zoning guide.  Swap to e.g. "EPSG:32645" for west-of-90 states.
+STATE_PROJ_CRS = "EPSG:32646"
+
+# Boundary handling — real boundary GeoJSON/Shapefile, never a rough bbox.
+#   AUTO_FETCH: download authoritative boundary on first run if not local.
+STATE_BOUNDARIES_DIR  = DATA_DIR / "state_boundaries"
+AUTO_FETCH_BOUNDARY   = True
+
+# Data coverage extension for the selected state.  The merged NE India cache
+# stops at 96 °E / 28 °N; Arunachal extends beyond it.  When True, the pipeline
+# uses the state-dedicated DEM/IMERG cache (see data/prep_state_data.py).
+USE_STATE_DEDICATED_DATA = True
+
+# ── Feature-group weights used for zone grouping ─────────────────────────────
+# Scienctific rationale documented in ZONE_SYSTEM_GUIDE.md.  Groups whose source
+# data is missing are dropped automatically and the remaining weights are
+# renormalised so no weight is silently ignored.
+RAIN_FEATURE_WEIGHT    = 0.30     # heavy-rainfall regime of the cell
+TERRAIN_FEATURE_WEIGHT = 0.30     # elevation / slope / ruggedness / aspect
+GEOLOGY_FEATURE_WEIGHT = 0.15     # lithology / faults
+LULC_FEATURE_WEIGHT    = 0.15     # land-cover composition
+SOIL_FEATURE_WEIGHT    = 0.10     # soil properties
+
+# Optional static raster/vector sources consumed by feature_aggregation.
+# Leave None to skip the group (weights renormalise automatically).
+GEOLOGY_RASTER_PATH = None        # categorical GeoTIFF of lithology/geology class
+LULC_RASTER_PATH    = None        # categorical GeoTIFF of land-cover class
+SOIL_RASTER_PATH    = None        # categorical GeoTIFF of soil class
+FAULT_VECTOR_PATH   = None        # line GeoJSON/Shapefile of major faults
+RASTER_NODATA       = -9999.0
+
+# ── Rainfall regime characterisation (cell-level signature over monsoon years) ─
+# IMERG native resolution ~0.1 deg (~10 km) — cells are MAPPED onto the 1 km
+# analysis grid; the source resolution is always preserved as a field.
+RAIN_PERCENTILES          = [50, 75, 90, 95, 99]   # climatological percentiles (mm/day)
+RAIN_THRESHOLDS_MM        = [50, 100, 150]         # "heavy rain" day thresholds — set
+                                                   # from IMD heavy-rainfall definitions as
+                                                   # the source data allows (>=64.5 mm 24h is
+                                                   # the IMD "heavy rain" class).
+RAIN_EVENT_MIN_MM         = 1.0                    # a "rain day" (mm/day)
+RAIN_SOURCE_RESOLUTION_KM = 10                     # documented IMERG native scale
+
+# ── Similarity / zone-merging controls ──────────────────────────────────────
+SIMILARITY_THRESHOLD   = 2.2   # max merge distance in weighted, standardised
+                               # feature space for similarity-driven merging
+MIN_ZONE_AREA_KM2      = 20.0  # tiny zones are force-merged (most-similar neighbour)
+MAX_ZONE_AREA_KM2      = 4000.0  # guard against runaway growth during tiny-zone cleanup
+MIN_ZONE_CELLS_RATIO   = 1.0   # legacy cap (cells) — kept for compatibility

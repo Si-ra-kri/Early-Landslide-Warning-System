@@ -13,7 +13,7 @@ WHY DAILY instead of HALF-HOURLY:
   the same 0.1° spatial resolution and study bbox.
 
 Product:  GPM_3IMERGDF.07  (IMERG Final Run Daily, V07B)
-Variable: /Grid/precipitation  (mm/day — already 24h total)
+Variable: precipitation  (mm/day — already 24h total)
 Auth:     Bearer token (EARTHDATA_TOKEN env var)
 Subset:   NE India 80×80 grid via OPeNDAP constraint expression
 Cache:    cache/imerg_daily/YYYYMMDD.npy  (float32, [80,80])
@@ -73,28 +73,59 @@ def _daily_url(date: datetime) -> str:
     """
     OPeNDAP URL for the IMERG Daily Final product for a given date.
 
+    NOTE (2026): GES DISC republished the GPM_3IMERGDF.07 collection as
+    netCDF4 granules named "*.V07B.nc4" (previously "*.V07B.HDF5").  The
+    OPeNDAP variable path also lost the HDF5 "/Grid/" group prefix.
     Filename format:
-      3B-DAY.MS.MRG.3IMERG.YYYYMMDD-S000000-E235959.V07B.HDF5
+      3B-DAY.MS.MRG.3IMERG.YYYYMMDD-S000000-E235959.V07B.nc4
     """
     date_str = date.strftime("%Y%m%d")
     year     = date.strftime("%Y")
     month    = date.strftime("%m")
     fname    = (
         f"3B-DAY.MS.MRG.3IMERG.{date_str}"
-        f"-S000000-E235959.V07B.HDF5"
+        f"-S000000-E235959.V07B.nc4"
     )
-    return f"{IMERG_DAILY_BASE}/{year}/{month}/{fname}.dap.nc4"
+    return f"{IMERG_DAILY_BASE}/{year}/{month}/{fname}"
 
 
 def _constraint(lat_idx=IMERG_LAT_IDX, lon_idx=IMERG_LON_IDX) -> str:
     """
     OPeNDAP server-side constraint expression for NE India 80×80 subset.
-    IMERG HDF5 dimension order: /Grid/precipitation[time, lon, lat]
+    Array order: precipitation[time, lon, lat] (DAP2 grid, no /Grid/ path).
     """
     t  = "0:1:0"
     lo = f"{lon_idx[0]}:1:{lon_idx[1]}"
     la = f"{lat_idx[0]}:1:{lat_idx[1]}"
-    return f"?/Grid/precipitation[{t}][{lo}][{la}]"
+    return f"?precipitation[{t}][{lo}][{la}]"
+
+
+def _parse_ascii_grid(
+    text: str, n_lat: int, n_lon: int, lon_idx0: int = 0,
+) -> np.ndarray:
+    """
+    Parse an OPeNDAP ".ascii?<constraint>" response (a CSV-like DAP table)
+    into a float64 [n_lon, n_lat] grid.  Each lon row appears as
+    "precipitation.precipitation[...,lon=X], v_lat0, v_lat1, ..." where X is
+    the *coordinate value*; lon_idx0 is the grid index of the first column.
+    """
+    grid = np.full((n_lon, n_lat), np.nan, dtype=np.float64)
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("Dataset"):
+            continue
+        header, _, vals = line.partition(",")
+        if "lon=" not in header:
+            continue
+        tokens = vals.split(",")
+        if len(tokens) < n_lat:
+            continue
+        lon_val = float(header.rsplit("lon=", 1)[1].rstrip("]"))
+        i_lon   = int(round((lon_val + 179.95) / 0.1)) - lon_idx0
+        row = np.array([float(t.strip()) for t in tokens[:n_lat]])
+        if 0 <= i_lon < n_lon:
+            grid[i_lon] = row
+    return grid
 
 
 # ─── Single Day Fetch ────────────────────────────────────────────────────────
@@ -121,7 +152,8 @@ def fetch_daily_rainfall(
         session = _make_session(EARTHDATA_TOKEN)
 
     url      = _daily_url(date)
-    full_url = url + _constraint()
+    ce       = _constraint()
+    full_url = url + ce
 
     n_lat = IMERG_LAT_IDX[1] - IMERG_LAT_IDX[0] + 1
     n_lon = IMERG_LON_IDX[1] - IMERG_LON_IDX[0] + 1
@@ -129,12 +161,15 @@ def fetch_daily_rainfall(
 
     # Retry transient service/network failures with bounded exponential backoff.
     # A failed live download must not silently masquerade as an observed zero.
+    # Try 1: pydap against the netCDF4 granule (server-side subsetting).
     for attempt in range(3):
         try:
             from pydap.client import open_url as pydap_open
             ds   = pydap_open(full_url, session=session, output_grid=False)
-            var  = ds["Grid"]["precipitation"]
-            raw  = np.array(var[0])           # shape [n_lon, n_lat]
+            var  = ds["precipitation"]
+            raw  = np.asarray(var[0])       # [n_lon, n_lat] or [1, n_lon, n_lat]
+            if raw.ndim == 3:
+                raw = raw[0]                # drop the size-1 time axis
             data = np.where(raw < 0, 0.0, raw).T.astype(np.float32)  # → [n_lat, n_lon]
             break
         except Exception as e_pydap:
@@ -142,17 +177,15 @@ def fetch_daily_rainfall(
             if attempt < 2:
                 time.sleep(2 ** attempt)
 
-    # ── Try 2: raw NetCDF4 bytes via requests ─────────────────────────────────
+    # ── Try 2: OPeNDAP ".ascii?<constraint>" (small CSV-like DAP table) ───────
     if data is None:
         try:
-            resp = session.get(full_url, timeout=120)
+            resp = session.get(url + ".ascii" + ce, timeout=120)
             resp.raise_for_status()
-            import io, netCDF4 as nc
-            with nc.Dataset("mem", memory=resp.content) as ds_nc:
-                raw  = np.array(ds_nc.variables["precipitation"][0])  # [n_lon, n_lat]
-                data = np.where(raw < 0, 0.0, raw).T.astype(np.float32)
-        except Exception as e_nc:
-            raise RuntimeError(f"IMERG retrieval failed for {date.date()}: {e_nc}") from e_nc
+            raw  = _parse_ascii_grid(resp.text, n_lat, n_lon, IMERG_LON_IDX[0])   # [n_lon, n_lat]
+            data = np.where(raw < 0, 0.0, raw).T.astype(np.float32)
+        except Exception as e_ascii:
+            raise RuntimeError(f"IMERG retrieval failed for {date.date()}: {e_ascii}") from e_ascii
 
     if data.shape != (n_lat, n_lon) or not np.isfinite(data).all() or np.any(data < 0):
         raise ValueError(f"IMERG quality check failed for {date.date()}: shape={data.shape}")

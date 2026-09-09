@@ -50,3 +50,124 @@ STATE_ZONE_GRID: dict[str, tuple[int, int]] = {
 
 # Semi-zone block size in grid cells (4×4 = 16 cells = 0.4°×0.4°)
 SEMI_ZONE_BLOCK = 4   # cells per side
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Real administrative boundaries for the spatial zoning system.
+#
+# The 0.1° bbox zones above are approximate and are kept only for backwards
+# compatibility with the legacy screening pipeline.  The 1 km zoning system
+# uses an actual state polygon loaded by load_state_boundary().
+# ──────────────────────────────────────────────────────────────────────────────
+
+import logging
+from pathlib import Path
+
+import geopandas as gpd
+
+import sys
+sys.path.insert(0, str(Path(__file__).parents[1]))
+from config import STATE_BOUNDARIES_DIR, AUTO_FETCH_BOUNDARY, STATE_OF_INTEREST
+
+log = logging.getLogger(__name__)
+
+# Well-known public India-state boundary sources (used only when the local
+# boundary cache is empty).  Each entry: (name-prop columns to try, URL).
+_STATE_GEOJSON_SOURCES = [
+    # https://github.com/geohacker/india — full-res state polygons
+    ("https://raw.githubusercontent.com/geohacker/india/master/state/india_state.geojson",
+     ("NAME_1", "ST_NM", "st_nm", "name", "STATE", "state")),
+    # https://github.com/datta07/INDIAN-STATES-GEOJSON
+    ("https://raw.githubusercontent.com/datta07/INDIAN-STATES-GEOJSON/master/india_states.geojson",
+     ("st_nm", "ST_NM", "NAME_1", "name", "STATE", "state")),
+]
+
+
+def _normalise(name: str) -> str:
+    """Lowercase + collapse whitespace for fuzzy state-name matching."""
+    return " ".join(str(name).lower().split())
+
+
+def _match_rows(gdf: gpd.GeoDataFrame, state: str, candidates: tuple) -> gpd.GeoDataFrame:
+    """Return rows of gdf whose name-ish property equals `state` (fuzzy)."""
+    target = _normalise(state)
+    for col in candidates:
+        if col not in gdf.columns:
+            continue
+        mask = gdf[col].astype(str).map(_normalise) == target
+        if mask.any():
+            return gdf[mask].copy()
+    # fall back to substring containment
+    for col in candidates:
+        if col not in gdf.columns:
+            continue
+        mask = gdf[col].astype(str).map(_normalise).str.contains(target)
+        if mask.any():
+            return gdf[mask].copy()
+    return gdf.iloc[0:0].copy()
+
+
+def load_state_boundary(
+    state: str = STATE_OF_INTEREST,
+    force: bool = False,
+    auto_fetch: bool = AUTO_FETCH_BOUNDARY,
+) -> gpd.GeoDataFrame:
+    """Load the real administrative polygon for `state` (WGS84).
+
+    Order of precedence:
+      1. local cache: <DATA_DIR>/state_boundaries/<state>.geojson
+      2. public India-state GeoJSON sources (downloaded once, cached)
+      3. explicit FileNotFoundError — never an approximate bbox substitution.
+
+    Returns a single-row GeoDataFrame with columns [state, geometry] in
+    EPSG:4326.
+    """
+    STATE_BOUNDARIES_DIR.mkdir(parents=True, exist_ok=True)
+    cache_path = STATE_BOUNDARIES_DIR / f"{state.replace(' ', '_').lower()}.geojson"
+
+    if cache_path.exists() and not force:
+        gdf = gpd.read_file(cache_path).to_crs("EPSG:4326")
+        log.info("State boundary loaded from cache: %s", cache_path)
+        return _as_state_frame(gdf, state)
+
+    if not auto_fetch:
+        raise FileNotFoundError(
+            f"Boundary for '{state}' not cached at {cache_path} and AUTO_FETCH_BOUNDARY "
+            f"is disabled. Place a GeoJSON/Shapefile there to enable zoning."
+        )
+
+    for url, candidates in _STATE_GEOJSON_SOURCES:
+        try:
+            frame = gpd.read_file(url).to_crs("EPSG:4326")
+        except Exception as e:
+            log.warning("Boundary source unavailable (%s): %s", url.split("/")[2], e)
+            continue
+        match = _match_rows(frame, state, candidates)
+        if not match.empty:
+            match = match.dissolve().reset_index(drop=True)
+            match["state"] = state
+            match = match[["state", "geometry"]]
+            match.to_file(cache_path, driver="GeoJSON")
+            log.info("State boundary fetched and cached for '%s' (%s rows).", state, len(match))
+            return match
+
+    raise FileNotFoundError(
+        f"Could not obtain a real boundary polygon for '{state}' from any source. "
+        f"Place an authoritative GeoJSON at {cache_path}."
+    )
+
+
+def _as_state_frame(gdf: gpd.GeoDataFrame, state: str) -> gpd.GeoDataFrame:
+    if "state" not in gdf.columns:
+        gdf["state"] = state
+    if len(gdf) > 1:
+        gdf = gdf.dissolve().reset_index(drop=True)
+    gdf["state"] = state
+    return gdf[["state", "geometry"]].to_crs("EPSG:4326")
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    b = load_state_boundary()
+    print(b[["state"]].to_string())
+    print("centroid:", b.geometry.centroid.iloc[0].coords[:])
+    print("area km2:", b.to_crs("EPSG:32646").area.iloc[0] / 1e6)
