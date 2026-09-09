@@ -1,0 +1,42 @@
+# ── Core scientific stack ──────────────────────────────────────────────────────
+numpy>=1.24
+pandas>=2.0
+scipy>=1.11
+scikit-learn>=1.3
+
+# ── Geospatial ─────────────────────────────────────────────────────────────────
+rasterio>=1.3
+rioxarray>=0.15
+geopandas>=0.14
+pyproj>=3.6
+shapely>=2.0
+fiona>=1.9
+# richdem removed — terrain derivatives computed with numpy/scipy (no MSVC needed)
+
+# ── NetCDF / HDF5 / OPeNDAP ───────────────────────────────────────────────────
+xarray>=2024.1
+netCDF4>=1.6
+h5py>=3.9
+pydap>=3.4                # OPeNDAP client for IMERG server-side subsetting
+requests>=2.31
+earthaccess>=0.8          # NASA Earthdata auth helper
+
+# ── Spatial interpolation (for bias correction) ────────────────────────────────
+pykrige>=1.7              # Ordinary Kriging for bias field interpolation
+
+# ── ML / Deep Learning ────────────────────────────────────────────────────────
+torch>=2.1
+pytorch-tabnet>=4.1       # TabNet model
+
+# ── Visualization ─────────────────────────────────────────────────────────────
+matplotlib>=3.8
+seaborn>=0.13
+folium>=0.15              # Interactive hazard map
+plotly>=5.18
+streamlit>=1.30           # Dashboard
+streamlit-folium>=0.18    # Folium maps inside Streamlit
+
+# ── Utilities ─────────────────────────────────────────────────────────────────
+tqdm>=4.66                # Progress bars
+joblib>=1.3               # Model persistence
+python-dotenv>=1.0        # Load .env for local dev
