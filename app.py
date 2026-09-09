@@ -51,7 +51,9 @@ PLOTS_DIR     = OUTPUT_DIR / "plots"
 
 HAZARD_COLOURS = {1:"#22c55e",2:"#84cc16",3:"#f59e0b",4:"#ef4444",5:"#7c3aed"}
 HAZARD_LABELS  = {1:"Very Low",2:"Low",3:"Moderate",4:"High",5:"Very High"}
-ALERT_COLOURS  = {"WARNING":"#ef4444","WATCH":"#f59e0b","NONE":"#22c55e"}
+ALERT_COLOURS  = {"WARNING":"#ef4444","WATCH":"#f59e0b","NONE":"#22c55e",
+                  "GREEN":"#22c55e","YELLOW":"#eab308","ORANGE":"#f97316",
+                  "RED":"#ef4444","DARK_RED":"#7f1d1d"}
 ALERT_ICONS    = {"WARNING":"⚠️","WATCH":"👁️","NONE":"✅"}
 
 # ── Loaders ───────────────────────────────────────────────────────────────────
@@ -73,10 +75,11 @@ def load_geojson():
     if not GEOJSON_PATH.exists(): return None
     return json.loads(GEOJSON_PATH.read_text())
 
-@st.cache_data
+@st.cache_data(ttl=30)
 def load_zone_summary():
     return pd.read_csv(ZONE_SUMMARY) if ZONE_SUMMARY.exists() else None
 
+@st.cache_data(ttl=30)
 def load_latest_alerts() -> tuple[pd.DataFrame | None, str]:
     """Load the most recent zone_alerts_YYYYMMDD.csv from outputs/."""
     files = sorted(OUTPUT_DIR.glob("zone_alerts_*.csv"), reverse=True)
@@ -89,6 +92,34 @@ def load_latest_alerts() -> tuple[pd.DataFrame | None, str]:
 def cached_imerg_dates():
     if not CACHE_IMERG.exists(): return []
     return sorted([p.stem for p in CACHE_IMERG.glob("*.npy")])
+
+
+@st.cache_resource
+def build_zone_map(alerts_csv: str, alerts_mtime: float):
+    """Build the costly Folium component only after the user asks for it."""
+    alerts = pd.read_csv(alerts_csv)
+    if "alert_level_name" not in alerts:
+        alerts["alert_level_name"] = alerts["alert_level"].map(
+            {"NONE": "GREEN", "WATCH": "YELLOW", "WARNING": "RED"}
+        ).fillna("GREEN")
+    summary = load_zone_summary()
+    m = folium.Map(location=[24.0, 92.0], zoom_start=7, tiles="OpenStreetMap")
+    if summary is None:
+        return m
+    merged = summary.merge(alerts[["zone_id", "alert_level", "alert_level_name", "max_prob",
+                                   "api7_mean", "rain1_mean"]], on="zone_id", how="left")
+    for _, row in merged.iterrows():
+        try:
+            south, north = map(float, str(row["lat_range"]).replace("°N", "").split("–"))
+            west, east = map(float, str(row["lon_range"]).replace("°E", "").split("–"))
+        except ValueError:
+            continue
+        level = row.get("alert_level_name", "GREEN")
+        color = ALERT_COLOURS.get(level, "#6b7280")
+        popup = f"<b>{row.zone_id}</b><br>{row.state}<br>Alert: {level}<br>Max P: {float(row.get('max_prob', 0) or 0):.3f}"
+        folium.Rectangle([[south, west], [north, east]], color=color, weight=1,
+                         fill=True, fill_color=color, fill_opacity=.5, popup=popup).add_to(m)
+    return m
 
 
 # ── Sidebar ───────────────────────────────────────────────────────────────────
@@ -105,6 +136,11 @@ st.sidebar.divider()
 
 # Status
 alerts_df, alerts_date = load_latest_alerts()
+if alerts_df is not None and "alert_level_name" not in alerts_df.columns:
+    # Older outputs remain usable after the five-tier operational upgrade.
+    alerts_df["alert_level_name"] = alerts_df["alert_level"].map(
+        {"NONE": "GREEN", "WATCH": "YELLOW", "WARNING": "RED"}
+    ).fillna("GREEN")
 n_warn = (alerts_df["alert_level"] == "WARNING").sum() if alerts_df is not None else 0
 n_watch = (alerts_df["alert_level"] == "WATCH").sum() if alerts_df is not None else 0
 n_imerg = len(cached_imerg_dates())
@@ -114,10 +150,13 @@ if alerts_df is not None:
     st.sidebar.markdown(f"⚠️ **{n_warn} WARNING zones**")
     st.sidebar.markdown(f"👁️ {n_watch} WATCH zones")
     st.sidebar.markdown(f"📅 Last run: `{alerts_date}`")
+    st.sidebar.caption("Five-tier: " + ", ".join(
+        f"{level} {count}" for level, count in alerts_df["alert_level_name"].value_counts().items()
+    ))
 else:
     st.sidebar.markdown("⚠️ No alerts yet — run pipeline first")
 st.sidebar.markdown(f"📡 IMERG cache: {n_imerg} days")
-st.sidebar.info("```\npython run_pipeline.py\n```")
+st.sidebar.info("```\npython run_pipeline_zones.py\n```")
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -151,70 +190,19 @@ if page == "⚠️ Zone Alerts":
 
     with col_map:
         st.markdown("**Zone Alert Map**")
-        zone_summary = load_zone_summary()
-
-        m = folium.Map(location=[24.0, 92.0], zoom_start=7,
-                       tiles="OpenStreetMap")
-
-        if zone_summary is not None and alerts_df is not None:
-            merged = zone_summary.merge(alerts_df[["zone_id","alert_level","max_prob",
-                                                    "mean_prob","api7_mean","rain1_mean"]],
-                                        on="zone_id", how="left")
-            merged["alert_level"] = merged["alert_level"].fillna("NONE")
-
-            for _, row in merged.iterrows():
-                # Parse lat/lon range to get zone centre
-                try:
-                    lat_str = str(row["lat_range"]).replace("°N","").split("–")
-                    lon_str = str(row["lon_range"]).replace("°E","").split("–")
-                    lat_c = (float(lat_str[0]) + float(lat_str[1])) / 2
-                    lon_c = (float(lon_str[0]) + float(lon_str[1])) / 2
-                    lat_h = (float(lat_str[1]) - float(lat_str[0])) / 2
-                    lon_h = (float(lon_str[1]) - float(lon_str[0])) / 2
-                except Exception:
-                    continue
-
-                lvl   = row["alert_level"]
-                color = ALERT_COLOURS.get(lvl, "#6b7280")
-                prob  = row.get("max_prob", 0) or 0
-                tip   = (
-                    f"<b>{row['zone_id']}</b><br>"
-                    f"State: {row['state']}<br>"
-                    f"Alert: <b>{lvl}</b><br>"
-                    f"Max P: {prob:.3f}<br>"
-                    f"API-7: {row.get('api7_mean',0):.1f} mm<br>"
-                    f"Rain:  {row.get('rain1_mean',0):.1f} mm"
-                )
-                folium.Rectangle(
-                    bounds=[[lat_c-lat_h, lon_c-lon_h],
-                            [lat_c+lat_h, lon_c+lon_h]],
-                    color=color, weight=1.5,
-                    fill=True, fill_color=color, fill_opacity=0.5,
-                    tooltip=tip,
-                ).add_to(m)
-
-        # Legend
-        legend = """
-        <div style="position:fixed;bottom:30px;left:30px;z-index:1000;
-                    background:white;padding:10px;border-radius:8px;
-                    border:1px solid #ccc;font-size:12px">
-        <b>Zone Alert Level</b><br>
-        <span style="background:#ef4444;padding:1px 8px;border-radius:3px;color:white">⚠️ WARNING</span><br>
-        <span style="background:#f59e0b;padding:1px 8px;border-radius:3px;color:white">👁️ WATCH</span><br>
-        <span style="background:#22c55e;padding:1px 8px;border-radius:3px;color:white">✅ NONE</span>
-        </div>"""
-        m.get_root().html.add_child(folium.Element(legend))
-        st_folium(m, width=600, height=480)
+        latest_csv = sorted(OUTPUT_DIR.glob("zone_alerts_*.csv"), reverse=True)[0]
+        if st.checkbox("Load interactive map", value=False, help="Maps load external tiles and can take a few seconds."):
+            st_folium(build_zone_map(str(latest_csv), latest_csv.stat().st_mtime),
+                      width=600, height=480)
+        else:
+            st.info("Map deferred for a faster dashboard. Select **Load interactive map** when needed.")
 
     with col_table:
         st.markdown("**Alert Table**")
-        show_df = alerts_df[["zone_id","state","alert_level","max_prob",
+        show_df = alerts_df[["zone_id","state","alert_level_name","max_prob",
                               "api7_mean","rain1_mean","flagged_cells"]].copy()
-        show_df = show_df.sort_values(["alert_level","max_prob"],
+        show_df = show_df.sort_values(["alert_level_name","max_prob"],
                                       ascending=[True, False])
-        show_df["alert_level"] = show_df["alert_level"].map(
-            lambda x: f"{ALERT_ICONS.get(x,'')} {x}"
-        )
         show_df.columns = ["Zone","State","Alert","Max P","API-7 mm","Rain mm","Cells"]
         show_df["Max P"] = show_df["Max P"].round(3)
         show_df["API-7 mm"] = show_df["API-7 mm"].round(1)
@@ -222,9 +210,9 @@ if page == "⚠️ Zone Alerts":
 
         # Colour rows
         def colour_row(row):
-            if "WARNING" in str(row["Alert"]):
+            if str(row["Alert"]) in ("RED", "DARK_RED"):
                 return ["background-color:#fef2f2"]*len(row)
-            elif "WATCH" in str(row["Alert"]):
+            elif str(row["Alert"]) in ("YELLOW", "ORANGE"):
                 return ["background-color:#fffbeb"]*len(row)
             return [""]*len(row)
 
@@ -474,10 +462,10 @@ elif page == "📡 Data Quality":
          "Access":"None","Note":"Auto-downloaded, ~10k events"},
         {"Source":"NSEDR Events",               "Status":"⚠️ Optional",
          "Access":"data_files/nsedr_events.csv","Note":"Add CSV for better labels"},
-        {"Source":"Atlas Bharat AWS",           "Status":"⚠️ Pending",
-         "Access":"data_files/atlas_bharat_stations.csv","Note":"Bias correction"},
-        {"Source":"NER Radar / Cherrapunjee",   "Status":"❌ Phase 2","Access":"—","Note":""},
-        {"Source":"IMD AWS/ARG",                "Status":"❌ Phase 2","Access":"—","Note":""},
+        {"Source":"Atlas Bharat AWS",           "Status":"⚠️ Optional",
+         "Access":"data_files/bharat_atlas_realtime.csv","Note":"Bias correction when supplied"},
+        {"Source":"MOSDAC radar",               "Status":"⚠️ Optional","Access":"Authorized FTP","Note":"IMERG fallback active"},
+        {"Source":"District boundaries",        "Status":"⚠️ Supply GeoJSON","Access":"data_files/nein_districts.geojson","Note":"BBox demo fallback"},
     ]), use_container_width=True)
 
 

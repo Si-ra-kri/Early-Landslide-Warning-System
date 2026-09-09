@@ -61,7 +61,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from config import (
     TRAIN_YEARS, VAL_YEAR, TEST_YEAR, MONSOON_MONTHS,
     EARTHDATA_TOKEN, OPENTOPOGRAPHY_API_KEY,
-    OUTPUT_DIR,
+    OUTPUT_DIR, BHARAT_ATLAS_ENABLED, BHARAT_ATLAS_PATH,
 )
 
 # FEATURE_MATRIX_PATH lives in features.feature_builder (not config)
@@ -154,8 +154,13 @@ def stage_rainfall(grids: dict) -> tuple[list, dict]:
 
 def _load_atlas_bharat() -> pd.DataFrame | None:
     """Try to load Atlas Bharat station data if available."""
-    from pathlib import Path
-    atlas_path = Path("data_files") / "atlas_bharat_stations.csv"
+    atlas_path = BHARAT_ATLAS_PATH
+    legacy_path = Path("data_files") / "atlas_bharat_stations.csv"
+    if not atlas_path.exists() and legacy_path.exists():
+        atlas_path = legacy_path
+    if not BHARAT_ATLAS_ENABLED and not atlas_path.exists():
+        log.info("Atlas Bharat integration disabled; using IMERG-only rainfall.")
+        return None
     if not atlas_path.exists():
         log.warning(
             "Atlas Bharat station file not found at data_files/atlas_bharat_stations.csv. "

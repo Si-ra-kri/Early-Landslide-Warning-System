@@ -35,6 +35,12 @@ folium>=0.15              # Interactive hazard map
 plotly>=5.18
 streamlit>=1.30           # Dashboard
 streamlit-folium>=0.18    # Folium maps inside Streamlit
+shap>=0.42                # Local model explanations (optional dashboard enhancement)
+osmnx>=1.7                # Optional district-boundary bootstrap
+fastapi>=0.100            # Local alert API
+uvicorn>=0.23             # Local API server
+prometheus-client>=0.18   # API metrics
+apscheduler>=3.10         # Optional daily refresh scheduler
 
 # ── Utilities ─────────────────────────────────────────────────────────────────
 tqdm>=4.66                # Progress bars

@@ -22,6 +22,7 @@ Cache:    cache/imerg_daily/YYYYMMDD.npy  (float32, [80,80])
 from __future__ import annotations
 
 import logging
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -126,15 +127,20 @@ def fetch_daily_rainfall(
     n_lon = IMERG_LON_IDX[1] - IMERG_LON_IDX[0] + 1
     data  = None
 
-    # ── Try 1: pydap (server-side subsetting, preferred) ─────────────────────
-    try:
-        from pydap.client import open_url as pydap_open
-        ds   = pydap_open(full_url, session=session, output_grid=False)
-        var  = ds["Grid"]["precipitation"]
-        raw  = np.array(var[0])           # shape [n_lon, n_lat]
-        data = np.where(raw < 0, 0.0, raw).T.astype(np.float32)  # → [n_lat, n_lon]
-    except Exception as e_pydap:
-        log.debug(f"pydap failed ({date.date()}): {e_pydap}")
+    # Retry transient service/network failures with bounded exponential backoff.
+    # A failed live download must not silently masquerade as an observed zero.
+    for attempt in range(3):
+        try:
+            from pydap.client import open_url as pydap_open
+            ds   = pydap_open(full_url, session=session, output_grid=False)
+            var  = ds["Grid"]["precipitation"]
+            raw  = np.array(var[0])           # shape [n_lon, n_lat]
+            data = np.where(raw < 0, 0.0, raw).T.astype(np.float32)  # → [n_lat, n_lon]
+            break
+        except Exception as e_pydap:
+            log.warning("IMERG attempt %s/3 failed for %s: %s", attempt + 1, date.date(), e_pydap)
+            if attempt < 2:
+                time.sleep(2 ** attempt)
 
     # ── Try 2: raw NetCDF4 bytes via requests ─────────────────────────────────
     if data is None:
@@ -146,11 +152,23 @@ def fetch_daily_rainfall(
                 raw  = np.array(ds_nc.variables["precipitation"][0])  # [n_lon, n_lat]
                 data = np.where(raw < 0, 0.0, raw).T.astype(np.float32)
         except Exception as e_nc:
-            log.warning(f"All methods failed for {date.date()}: {e_nc}. Using zeros.")
-            data = np.zeros((n_lat, n_lon), dtype=np.float32)
+            raise RuntimeError(f"IMERG retrieval failed for {date.date()}: {e_nc}") from e_nc
+
+    if data.shape != (n_lat, n_lon) or not np.isfinite(data).all() or np.any(data < 0):
+        raise ValueError(f"IMERG quality check failed for {date.date()}: shape={data.shape}")
 
     np.save(cache_path, data)
     return data
+
+
+def cache_freshness() -> dict:
+    """Return cache coverage and age for dashboard/API health reporting."""
+    files = list(CACHE_IMERG.glob("*.npy"))
+    if not files:
+        return {"cached_days": 0, "latest": None, "age_hours": None}
+    latest = max(files, key=lambda p: p.stat().st_mtime)
+    age = (datetime.now().timestamp() - latest.stat().st_mtime) / 3600
+    return {"cached_days": len(files), "latest": latest.stem, "age_hours": round(age, 1)}
 
 
 # ─── Date-Range Batch Fetch ──────────────────────────────────────────────────

@@ -2,6 +2,19 @@
 
 A data-driven landslide susceptibility, hazard nowcasting, and risk assessment system for Northeast India.
 
+## Operational zone demo
+The zone-aware entry point produces hierarchical grid/semi-zone alerts plus a
+five-tier operational label suitable for a local dashboard or API:
+
+```bash
+python run_pipeline_zones.py
+uvicorn api_server:app --host 127.0.0.1 --port 8000
+```
+
+See `ZONE_SYSTEM_GUIDE.md`, `API_SETUP_GUIDE.md`, and `API_DOCUMENTATION.md`.
+For a cached stakeholder presentation, see `DEMO_INSTRUCTIONS.md`; for a
+local-server setup, see `DEPLOYMENT_GUIDE.md`.
+
 ## Data Sources
 | Source | Status | Usage |
 |--------|--------|-------|

@@ -39,6 +39,7 @@ IMERG_PRODUCT    = "GPM_3IMERGDF"
 IMERG_VERSION    = "07"
 IMERG_VARIABLE   = "/Grid/precipitation"          # units: mm/day (pre-aggregated daily total)
 IMERG_FILL_VALUE = -9999.9
+IMERG_CACHE_HOURS = int(os.environ.get("IMERG_CACHE_HOURS", "24"))
 
 # ─── OPENTOPOGRAPHY / NASADEM ─────────────────────────────────────────────────
 OT_API_URL    = "https://portal.opentopography.org/API/globaldem"
@@ -100,6 +101,23 @@ OUTPUT_DIR      = ROOT_DIR / "outputs"
 
 for d in [CACHE_DIR, CACHE_IMERG, CACHE_DEM, DATA_DIR, MODEL_SAVE_DIR, OUTPUT_DIR]:
     d.mkdir(parents=True, exist_ok=True)
+
+# Optional operational data sources.  The pipeline remains usable with IMERG
+# and NASADEM alone when these feeds have not been provisioned.
+BHARAT_ATLAS_ENABLED = os.environ.get("BHARAT_ATLAS_ENABLED", "false").lower() == "true"
+BHARAT_ATLAS_PATH = DATA_DIR / "bharat_atlas_realtime.csv"
+MOSDAC_ENABLED = os.environ.get("MOSDAC_ENABLED", "false").lower() == "true"
+MOSDAC_FTP_HOST = os.environ.get("MOSDAC_FTP_HOST", "ftps://mosdac.isro.gov.in")
+MOSDAC_FTP_USER = os.environ.get("MOSDAC_FTP_USER")
+MOSDAC_FTP_PASS = os.environ.get("MOSDAC_FTP_PASS")
+BOUNDARIES_PATH = DATA_DIR / "nein_districts.geojson"
+AUTO_FETCH_BOUNDARIES = os.environ.get("AUTO_FETCH_BOUNDARIES", "false").lower() == "true"
+
+LOG_DIR = ROOT_DIR / "logs"
+API_LOG_FILE = LOG_DIR / "api_access.log"
+DATA_FETCH_LOG = LOG_DIR / "data_fetch.log"
+ERROR_LOG_FILE = LOG_DIR / "errors.log"
+LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 # ─── LANDSLIDE INVENTORY ──────────────────────────────────────────────────────
 # NASA Global Landslide Catalog — public CSV (no auth required)
