@@ -33,7 +33,8 @@ ZONE_OUT_DIR = OUTPUT_DIR / "zoning"
 
 def validate_zones(grid: pd.DataFrame, labels: np.ndarray,
                    adjacency: dict[int, set[int]],
-                   weights_used: dict[str, float] | None = None) -> dict:
+                   weights_used: dict[str, float] | None = None,
+                   min_area_km2: float | None = None) -> dict:
     """Run all zone checks.
 
     Args:
@@ -41,6 +42,7 @@ def validate_zones(grid: pd.DataFrame, labels: np.ndarray,
         labels:    (N,) per-cell zone index (already compactly renumbered).
         adjacency: lattice adjacency {cell_int: set[cell_int]}.
         weights_used: renormalised group weights applied.
+        min_area_km2: override for the tiny-zone check (default config value).
 
     Returns:
         (report, zones_df): dict for zone_validation.json and a per-zone
@@ -105,7 +107,8 @@ def validate_zones(grid: pd.DataFrame, labels: np.ndarray,
     zones_df["zone_id"] = [f"Z{i + 1:05d}" for i in range(len(zones_df))]
 
     # ── aggregate check report ────────────────────────────────────────────
-    tiny = zones_df[zones_df["area_km2"] < MIN_ZONE_AREA_KM2]
+    min_area = float(min_area_km2) if min_area_km2 is not None else MIN_ZONE_AREA_KM2
+    tiny = zones_df[zones_df["area_km2"] < min_area]
     checks = {
         "completeness_all_cells_assigned": bool((labels >= 0).all() and len(labels) == n),
         "n_assigned_cells": int((labels >= 0).sum()),

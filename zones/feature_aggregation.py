@@ -26,6 +26,7 @@ the remaining weights are renormalised (never silently zeroed).
 """
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 
@@ -33,7 +34,7 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 import rasterio
-from rasterio import Affine, warp
+from rasterio import Affine, features, warp
 from rasterio.enums import Resampling
 
 import sys
@@ -43,7 +44,8 @@ from config import (
     CACHE_DEM, STATE_PROJ_CRS, GRID_SIZE_METERS,
     RAIN_FEATURE_WEIGHT, TERRAIN_FEATURE_WEIGHT,
     GEOLOGY_FEATURE_WEIGHT, LULC_FEATURE_WEIGHT, SOIL_FEATURE_WEIGHT,
-    GEOLOGY_RASTER_PATH, LULC_RASTER_PATH, SOIL_RASTER_PATH,
+    GEOLOGY_RASTER_PATH, GEOLOGY_CLASS_LEGEND, LULC_RASTER_PATH,
+    SOIL_DIR, SOIL_PROPERTIES,
     RAIN_PERCENTILES, RAIN_THRESHOLDS_MM, RAIN_EVENT_MIN_MM,
     RAIN_SOURCE_RESOLUTION_KM, TRAIN_YEARS, VAL_YEAR, OT_NODATA,
 )
@@ -200,56 +202,327 @@ def rainfall_features(grid: gpd.GeoDataFrame) -> pd.DataFrame:
     return out
 
 
-# ─── assembly ────────────────────────────────────────────────────────────────
+# ─── LULC (ESA WorldCover v200, 10 m) ───────────────────────────────────────
+
+# ESA WorldCover v200 discrete classes → aggregate land-cover output groups.
+# Only cover types meaningful for landslide env. zoning are kept; remaining
+# classes (nodata 0, snow/ice 70, herbaceous-free moss/lichen 100) contribute
+# to neither group nor coverage.
+LULC_GROUP_BY_CLASS = {
+    10: 0,                                             # tree cover
+    20: 1,                                             # shrubland
+    30: 2,                                             # grassland
+    40: 3,                                             # cropland
+    50: 4,                                             # built-up
+    60: 5,                                             # bare / sparse
+    80: 6,                                             # permanent water
+    90: 2,                                             # herbaceous wetland
+    95: 0,                                             # mangrove
+}
+LULC_FRACTION_COLS = ["forest_fraction", "shrub_fraction", "grass_fraction",
+                      "cropland_fraction", "bare_fraction",
+                      "builtup_fraction", "water_fraction"]
+LULC_BAND_ROWS = 2048       # 10 m rows processed per banded pass (memory bound)
+
+
+def _cell_id_raster(grid: gpd.GeoDataFrame, ds) -> np.ndarray:
+    """1-based cell-ID raster aligned to a dataset's native grid (no resample)."""
+    shapes = ((geom, i + 1) for i, geom in enumerate(grid.geometry))
+    return features.rasterize(
+        shapes, out_shape=(ds.height, ds.width), transform=ds.transform,
+        fill=0, dtype="int32", all_touched=False)
+
+
+def lulc_features(grid: gpd.GeoDataFrame, grid_obj=None):
+    """Per-cell land-cover class proportions from native 10 m pixels.
+
+    The WorldCover clip is WGS84 while the lattice cells are metric (UTM), so
+    every valid cell's full-lattice footprint is reprojected to WGS84 and
+    rasterised band-by-band; class fractions are exact native-pixel counts
+    inside each 1 km cell (no resampling).  Returns (DataFrame, coverage
+    dict); empty DataFrame if the source is absent.
+    """
+    if not LULC_RASTER_PATH.exists():
+        return pd.DataFrame(), {}
+
+    lut = np.full(256, -1, dtype=np.int32)
+    for c, gi in LULC_GROUP_BY_CLASS.items():
+        lut[int(c)] = gi
+
+    n = len(grid)
+    k = len(LULC_FRACTION_COLS)
+    rows = grid["row"].to_numpy(dtype=int)
+    cols = grid["col"].to_numpy(dtype=int)
+
+    if grid_obj is not None:
+        geoms = [grid_obj.cell_geometry_proj(int(r), int(c))
+                 for r, c in zip(rows, cols)]
+        wgs = gpd.GeoSeries(geoms, crs=grid_obj.crs).to_crs("EPSG:4326")
+    else:
+        wgs = grid.geometry
+    miny = np.array([g.bounds[1] for g in wgs.geometry])
+    maxy = np.array([g.bounds[3] for g in wgs.geometry])
+    shapes = [(g, i + 1) for i, g in enumerate(wgs.geometry)]
+
+    cnt = np.zeros((n, k), dtype=np.float64)
+    n_tot = np.zeros(n, dtype=np.float64)
+
+    with rasterio.open(LULC_RASTER_PATH) as ds:
+        h, w = ds.height, ds.width
+        nodata = ds.nodata if ds.nodata is not None else 255
+        for y0 in range(0, h, LULC_BAND_ROWS):
+            y1 = min(y0 + LULC_BAND_ROWS, h)
+            win = rasterio.windows.Window(0, y0, w, y1 - y0)
+            arr = ds.read(1, window=win)
+            tr = ds.window_transform(win)
+            top = tr.f
+            bottom = tr.f + tr.e * (y1 - y0)
+            hit = (maxy > bottom) & (miny < top)
+            idx = np.where(hit)[0]
+            if len(idx) == 0:
+                continue
+            ids = features.rasterize(
+                [shapes[i] for i in idx],
+                out_shape=(y1 - y0, w), transform=tr,
+                fill=0, dtype="int32", all_touched=False)
+            gmap = lut[arr]
+
+            cell = ids.ravel()
+            grp = gmap.ravel()
+            av = arr.ravel()
+            px_ok = (cell > 0) & (av != nodata)
+            n_tot += np.bincount(cell[px_ok], minlength=n + 1)[1:]
+            ok = px_ok & (grp >= 0)
+            lin = cell * k + grp                    # cell id is 1-based -> n*k..n*k+6 max
+            cnt += np.bincount(lin[ok], minlength=(n + 1) * k).reshape(n + 1, k)[1:]
+
+    frac = np.divide(cnt, n_tot[:, None],
+                     out=np.full((n, k), np.nan, dtype=np.float32),
+                     where=n_tot[:, None] > 0)
+    out = pd.DataFrame(frac, columns=LULC_FRACTION_COLS,
+                       index=grid["cell_id"].values).astype(np.float32)
+    out["lulc_cover_fraction"] = np.divide(
+        cnt.sum(axis=1), n_tot, out=np.full(n, np.nan, dtype=np.float32),
+        where=n_tot > 0)
+    cov = {
+        "pct_missing": {c: float(np.isnan(out[c]).mean() * 100)
+                        for c in LULC_FRACTION_COLS},
+        "mean_cover_fraction": float(np.nanmean(out["lulc_cover_fraction"])),
+        "n_cells_no_pixels": int((~np.isfinite(out["lulc_cover_fraction"])).sum()),
+    }
+    return out, cov
+
+
+# ─── SOIL (SoilGrids 2.0, 250 m) ────────────────────────────────────────────
+
+SOIL_PROPERTY_STEMS = list(SOIL_PROPERTIES.keys())
+SOIL_FEATURE_COLS = [f"soil_{p}_mean" for p in SOIL_PROPERTY_STEMS]
+# SoilGrids v2.0 raw integer codes → the units declared in config.SOIL_PROPERTIES
+# (bdod stored in cg/cm3 → kg/m3; soc in dg/kg → g/kg; phh2o is pH×10 → pH).
+SOIL_VALUE_SCALE = {
+    "clay": 1.0, "sand": 1.0, "silt": 1.0,
+    "bdod": 10.0, "soc": 0.1, "phh2o": 0.1,
+}
+
+
+def _soil_aggregate(prop: str, ids: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Mean + valid-fraction of native 250 m pixels inside each 1 km cell."""
+    path = SOIL_DIR / f"{prop}_0-30cm_utm.tif"
+    with rasterio.open(path) as ds:
+        vals = ds.read(1, masked=True).astype(np.float32).filled(np.nan).ravel()
+    cell = ids.ravel()
+    n = int(cell.max())
+    ok_val = np.isfinite(vals) & (vals > 0)
+    any_px = cell > 0
+    n_total = np.bincount(cell[any_px], minlength=n + 1)[1:]
+    sel = any_px & ok_val
+    sums = np.bincount(cell[sel], weights=vals[sel], minlength=n + 1)[1:]
+    cnt = np.bincount(cell[sel], minlength=n + 1)[1:]
+    mean = np.divide(sums, cnt, out=np.full(n, np.nan, dtype=np.float32),
+                     where=cnt > 0).astype(np.float32)
+    cov = np.divide(cnt, n_total, out=np.zeros(n, dtype=np.float32),
+                    where=n_total > 0).astype(np.float32)
+    return mean, cov
+
+
+def soil_features(grid: gpd.GeoDataFrame, grid_obj=None):
+    """Per-cell 0–30 cm soil means + native-pixel coverage of each 1 km cell."""
+    present = [p for p in SOIL_PROPERTY_STEMS if (SOIL_DIR / f"{p}_0-30cm_utm.tif").exists()]
+    if not present:
+        return pd.DataFrame(), {}
+    with rasterio.open(SOIL_DIR / f"{present[0]}_0-30cm_utm.tif") as ref:
+        ids = _cell_id_raster(grid, ref)
+
+    cols: dict[str, np.ndarray] = {}
+    cov_data: dict[str, float] = {}
+    for p in present:
+        mean, cov = _soil_aggregate(p, ids)
+        cols[f"soil_{p}_mean"] = mean * SOIL_VALUE_SCALE.get(p, 1.0)
+        cov_data[f"soil_{p}_coverage_pct"] = float(cov.mean() * 100)
+    for p in SOIL_PROPERTY_STEMS:
+        if p not in present:
+            cols[f"soil_{p}_mean"] = np.nan
+            cov_data[f"soil_{p}_coverage_pct"] = 0.0
+    _, cov_all = _soil_aggregate(present[0], ids)
+    cols["soil_coverage_0_30cm"] = cov_all
+
+    out = pd.DataFrame(cols, index=grid["cell_id"].values).astype(np.float32)
+    missing = {c: float(np.isnan(out[c]).mean() * 100)
+               for c in SOIL_FEATURE_COLS if c in out}
+    cov = {"pct_missing": missing, **cov_data}
+    return out, cov
+
+
+# ─── GEOLOGY (GLiM 0.5°, categorical → one-hot) ─────────────────────────────
+
+def geology_features(grid: gpd.GeoDataFrame, grid_obj=None):
+    """One-hot lithology classes sampled at cell centroids (native 0.5° px)."""
+    if not GEOLOGY_RASTER_PATH.exists():
+        return pd.DataFrame(), {}
+    legend = json.loads(GEOLOGY_CLASS_LEGEND.read_text(encoding="utf-8"))
+    code_of = {int(k): v["code"] for k, v in legend.items()}
+
+    with rasterio.open(GEOLOGY_RASTER_PATH) as ds:
+        nodata = ds.nodata
+        samples = np.array([v[0] for v in ds.sample(
+            zip(grid["centroid_lon"].values, grid["centroid_lat"].values))],
+            dtype=np.int32).ravel()
+    valid = (samples != nodata) & (samples != 15)     # 15 = GLiM "no data"
+    codes = sorted({code_of.get(int(c), "unknown") for c in samples[valid]})
+    names = np.asarray([code_of.get(int(c), "unknown") for c in samples])
+
+    cols: dict[str, np.ndarray] = {}
+    for code in codes:
+        cols[f"geo_{code}"] = (names == code).astype(np.float32)
+    cols["geology_coverage"] = valid.astype(np.float32)
+    out = pd.DataFrame(cols, index=grid["cell_id"].values)
+    cov = {
+        "classes_present": codes,
+        "pct_missing": float((~valid).mean() * 100),
+    }
+    return out, cov
+
+# Coverage / bookkeeping columns that carry context but are NOT clustering
+# similarity features (excluded from W).
+COVERAGE_COLS = {
+    "lulc": ["lulc_cover_fraction"],
+    "soil": ["soil_coverage_0_30cm"],
+    "geology": ["geology_coverage"],
+}
 
 GROUP_SCHEMA = {
     "terrain": {
         "weight": TERRAIN_FEATURE_WEIGHT,
         "cols": ["dem_elev_m", "dem_slope_deg", "dem_tri",
                  "dem_aspect_sin", "dem_aspect_cos"],
+        "present": True,
+        "builder": None,
     },
     "rainfall": {
         "weight": RAIN_FEATURE_WEIGHT,
         "cols": ["rain_mean", "rain_cv",
                  "rain_p50", "rain_p75", "rain_p90", "rain_p95", "rain_p99",
                  "rain_heavy_50", "rain_heavy_100", "rain_heavy_150"],
+        "present": True,
+        "builder": None,
     },
-}
-STATIC_GROUPS = {
-    "geology": (GEOLOGY_FEATURE_WEIGHT, GEOLOGY_RASTER_PATH),
-    "lulc":    (LULC_FEATURE_WEIGHT, LULC_RASTER_PATH),
-    "soil":    (SOIL_FEATURE_WEIGHT, SOIL_RASTER_PATH),
+    "lulc": {
+        "weight": LULC_FEATURE_WEIGHT,
+        "cols": LULC_FRACTION_COLS,
+        "present": LULC_RASTER_PATH.exists(),
+        "builder": lulc_features,
+    },
+    "soil": {
+        "weight": SOIL_FEATURE_WEIGHT,
+        "cols": SOIL_FEATURE_COLS,
+        "present": any((SOIL_DIR / f"{p}_0-30cm_utm.tif").exists()
+                       for p in SOIL_PROPERTY_STEMS),
+        "builder": soil_features,
+    },
+    "geology": {
+        "weight": GEOLOGY_FEATURE_WEIGHT,
+        "cols": None,                       # one-hot columns resolved at runtime
+        "present": GEOLOGY_RASTER_PATH.exists(),
+        "builder": geology_features,
+    },
 }
 
 
 def aggregate_cell_features(grid: gpd.GeoDataFrame, grid_obj) -> dict:
     """Build the weighted-standardised feature matrix for zoning.
 
-    Returns {"features": DataFrame (cell_id index, raw features),
-             "W": (N, K) float32 weighted z-scored matrix,
+    Returns {"features": (N,K) raw feature DataFrame,
+             "W": (N,K') float32 weighted z-scored matrix (similarity features
+                  only — coverage/context columns excluded),
              "groups_active": [...], "weights_used": {...},
+             "coverage": {per-feature missing %, group contributions},
              "n_days_rain": int}
     """
-    feats = pd.concat([
-        terrain_features(grid, grid_obj),
-        rainfall_features(grid),
-    ], axis=1).reindex(grid["cell_id"].values)
+    frames: dict[str, pd.DataFrame] = {
+        "terrain": terrain_features(grid, grid_obj),
+        "rainfall": rainfall_features(grid),
+    }
+    covers: dict[str, dict] = {}
+    for g in ("lulc", "soil", "geology"):
+        if not GROUP_SCHEMA[g]["present"]:
+            continue
+        fr, cv = GROUP_SCHEMA[g]["builder"](grid, grid_obj)
+        if not fr.empty:
+            frames[g] = fr
+            covers[g] = cv
+            log.info("%s group: %d features (%d coverage cols)",
+                     g, len(fr.columns) - len(COVERAGE_COLS.get(g, ())),
+                     len(COVERAGE_COLS.get(g, ())))
 
-    active = list(GROUP_SCHEMA)
-    weights = _renormalise({g: GROUP_SCHEMA[g]["weight"] for g in GROUP_SCHEMA})
+    active = [g for g in GROUP_SCHEMA if g in frames]
+    weights = _renormalise({g: GROUP_SCHEMA[g]["weight"] for g in active})
+    feats = pd.concat([frames[g] for g in active], axis=1) \
+                .reindex(grid["cell_id"].values)
 
-    blocks = []
+    blocks: list[np.ndarray] = []
+    group_vars: dict[str, float] = {}
     for g in active:
-        z = _zscore_cols(feats[GROUP_SCHEMA[g]["cols"]].to_numpy(dtype=np.float64))
+        spec_cols = GROUP_SCHEMA[g]["cols"]
+        cols = ([c for c in feats.columns if c.startswith("geo_")]
+                if spec_cols is None else
+                [c for c in feats.columns if c in spec_cols])
+        z = _zscore_cols(feats[cols].to_numpy(dtype=np.float64))
         blocks.append(z * weights[g])
+        group_vars[g] = float(np.asarray(z, dtype=np.float64).var(axis=0).sum())
     W = np.hstack(blocks).astype(np.float32)
+    total_var = max(sum(group_vars.values()), 1e-12)
+    group_contrib = {g: v / total_var for g, v in group_vars.items()}
+
+    missing: dict[str, float] = {}
+    pct_missing: dict[str, dict] = {}
+    for g in active:
+        if g in covers and covers[g].get("pct_missing"):
+            pct_missing[g] = covers[g]["pct_missing"]
+        else:
+            pct_missing[g] = {}
+    for g in active:
+        spec_cols = GROUP_SCHEMA[g]["cols"]
+        cols = ([c for c in feats.columns if c.startswith("geo_")]
+                if spec_cols is None else
+                [c for c in feats.columns if c in spec_cols])
+        for c in cols:
+            missing[c] = float(np.isnan(feats[c].to_numpy()).mean() * 100)
+
+    n_days = 0
+    if "rain_days_used" in feats:
+        n_days = int(feats["rain_days_used"].iloc[0])
 
     return {
         "features": feats,
         "W": W,
         "groups_active": active,
         "weights_used": weights,
-        "n_days_rain": int(feats["rain_days_used"].iloc[0]) if "rain_days_used" in feats else 0,
+        "group_variance_contribution": group_contrib,
+        "coverage": {
+            "per_group_mean": pct_missing,
+            "per_feature_missing_pct": missing,
+        },
+        "n_days_rain": n_days,
     }
 
 

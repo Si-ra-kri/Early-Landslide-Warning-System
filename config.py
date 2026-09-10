@@ -181,9 +181,45 @@ SOIL_FEATURE_WEIGHT    = 0.10     # soil properties
 
 # Optional static raster/vector sources consumed by feature_aggregation.
 # Leave None to skip the group (weights renormalise automatically).
-GEOLOGY_RASTER_PATH = None        # categorical GeoTIFF of lithology/geology class
-LULC_RASTER_PATH    = None        # categorical GeoTIFF of land-cover class
-SOIL_RASTER_PATH    = None        # categorical GeoTIFF of soil class
+#
+# Phase 1B sources (populated by `python data/prep_phase1b.py`):
+#   LULC    ESA WorldCover v200 (2021) — 10 m discrete land-cover classes,
+#           clipped to the state bbox in EPSG:4326 at native 10 m and
+#           aggregated as class fractions per 1 km cell at feature build
+#           time.  Public AWS S3 (s3://esa-worldcover/v200/2021/map/).
+#   SOIL    ISRIC SoilGrids 2.0 (250 m, IGH-north native) — clay, sand, silt,
+#           bdod, soc, phh2o, depth-averaged 0–30 cm and reprojected to the
+#           state projected CRS at 250 m (no 1-km interpolation; aggregation
+#           to the 1 km cells happens at feature build time).
+#   GEO     GLiM Global Lithological Map v1.0, gridded 0.5° (PANGAEA DOI
+#           10.1594/PANGAEA.788537) — categorical lithology, native 0.5°,
+#           clipped to the state bbox in EPSG:4326.  GLiM is a GLOBAL
+#           compilation (Hartmann & Moosdorf 2012), NOT a detailed GSI map.
+GEOLOGY_RASTER_PATH = CACHE_DIR / "geology" / "glim_ap_wgs84.tif"
+GEOLOGY_CLASS_LEGEND = CACHE_DIR / "geology" / "class_legend.json"
+LULC_RASTER_PATH    = CACHE_DIR / "lulc" / "worldcover_ap_wgs84.tif"
+# ESA WorldCover v200 (2021) 3° x 3° COG tiles covering the state bbox
+# (EPSG:4326, 10 m nominal).  Public bucket — HTTP(S) range reads supported.
+WORLDCOVER_BASE = "https://esa-worldcover.s3.amazonaws.com/v200/2021/map/"
+WORLDCOVER_TILES = [
+    "N24E090", "N24E093", "N24E096",
+    "N27E090", "N27E093", "N27E096",
+]
+LULC_CLASS_MAP = {  # WorldCover codes -> aggregate groups (ordered geo classes)
+    "10": 0, "20": 1, "30": 2, "40": 3, "50": 4, "60": 5, "80": 6,
+    "95": 0, "90": 2,                     # mangrove→forest, herb wetland→grass
+}
+SOIL_DIR            = CACHE_DIR / "soil"
+SOIL_PROPERTIES     = {          # file stem -> (label, units) for report
+    "clay":   ("Clay", "g/kg"),
+    "sand":   ("Sand", "g/kg"),
+    "silt":   ("Silt", "g/kg"),
+    "bdod":   ("Bulk density", "kg/m3"),
+    "soc":    ("Soil organic carbon", "dg/kg"),
+    "phh2o":  ("pH (water)", "pH"),
+}
+SOIL_DEPTHS         = ["0-5cm", "5-15cm", "15-30cm"]
+SOIL_DEPTH_WEIGHTS  = [5, 10, 15]     # cm → 0–30 cm weighted mean
 FAULT_VECTOR_PATH   = None        # line GeoJSON/Shapefile of major faults
 RASTER_NODATA       = -9999.0
 

@@ -124,8 +124,14 @@ class ZoneClusterer:
         self.adj[b] = set()
         return a
 
-    def similarity_merge(self) -> int:
-        """Agglomerate while best adjacent Ward cost ≤ threshold. Returns merges done."""
+    def similarity_merge(self, max_area_km2: float | None = None) -> int:
+        """Agglomerate while best adjacent Ward cost ≤ threshold. Returns merges done.
+
+        When max_area_km2 is given, an adjacent pair whose combined area would
+        exceed the cap is dropped permanently (a zone never shrinks, so such an
+        edge can never become eligible again).  Used by the Phase 1C
+        consolidation stage to avoid runaway zone growth.
+        """
         heap: list[_Edge] = []
         cells = sorted(self.adj.keys())
         for i in cells:
@@ -141,6 +147,9 @@ class ZoneClusterer:
             if e.d > self.threshold:
                 # e is the current global-min adjacent cost → similarity done
                 break
+            if max_area_km2 is not None and \
+                    self.z_area[e.a] + self.z_area[e.b] > max_area_km2:
+                continue                    # oversize pair — never eligible again
             surv = self._merge(e.a, e.b)
             merges += 1
             for c in self.adj[surv]:
