@@ -33,8 +33,8 @@ matplotlib>=3.8
 seaborn>=0.13
 folium>=0.15              # Interactive hazard map
 plotly>=5.18
-streamlit>=1.30           # Dashboard
-streamlit-folium>=0.18    # Folium maps inside Streamlit
+# Frontend is React (frontend/) — Node.js + npm are required to build/serve it.
+# NASA/streamlit deps retained for the legacy data pipeline only where still used.
 shap>=0.42                # Local model explanations (optional dashboard enhancement)
 osmnx>=1.7                # Optional district-boundary bootstrap
 fastapi>=0.100            # Local alert API

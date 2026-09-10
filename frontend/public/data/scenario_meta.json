@@ -1,0 +1,214 @@
+{
+  "severity_bands": {
+    "NORMAL": {
+      "min_pctl": 0.0,
+      "max_pctl": 0.75,
+      "color": "#2e7d32"
+    },
+    "WATCH": {
+      "min_pctl": 0.75,
+      "max_pctl": 0.9,
+      "color": "#f9a825"
+    },
+    "WARNING": {
+      "min_pctl": 0.9,
+      "max_pctl": 0.95,
+      "color": "#ef6c00"
+    },
+    "HIGH": {
+      "min_pctl": 0.95,
+      "max_pctl": 1.0001,
+      "color": "#c62828"
+    }
+  },
+  "severity_order": [
+    "NORMAL",
+    "WATCH",
+    "WARNING",
+    "HIGH"
+  ],
+  "priority_matrix": {
+    "NORMAL x LOW": "NORMAL",
+    "NORMAL x MODERATE": "NORMAL",
+    "NORMAL x HIGH": "WATCH",
+    "WATCH x LOW": "WATCH",
+    "WATCH x MODERATE": "WATCH",
+    "WATCH x HIGH": "WARNING",
+    "WARNING x LOW": "WARNING",
+    "WARNING x MODERATE": "WARNING",
+    "WARNING x HIGH": "HIGH",
+    "HIGH x LOW": "HIGH",
+    "HIGH x MODERATE": "HIGH",
+    "HIGH x HIGH": "HIGH"
+  },
+  "priority_order": [
+    "NORMAL",
+    "WATCH",
+    "WARNING",
+    "HIGH"
+  ],
+  "susceptibility": {
+    "explanation": "Composite demonstration index from zone-mean slope and TRI, robust-normalised 0..1 and binned LOW/MODERATE/HIGH. Not a landslide susceptibility map.",
+    "weights": {
+      "dem_slope_deg": 0.6,
+      "dem_tri": 0.4
+    },
+    "bands": {
+      "LOW": 0.6,
+      "MODERATE": 0.85,
+      "HIGH": 1.01
+    }
+  },
+  "presets": {
+    "NORMAL": 0.5,
+    "HEAVY": 0.75,
+    "VERY_HEAVY": 0.9,
+    "EXTREME": 0.95
+  },
+  "rain_years": [
+    2018,
+    2019,
+    2020,
+    2021,
+    2022
+  ],
+  "n_days": 610,
+  "timeline": {
+    "name": "Demonstration timeline (scenario simulation, NOT historical reconstruction)",
+    "steps": [
+      {
+        "hour": 0,
+        "label": "Start - light rain",
+        "r24_mm": 50
+      },
+      {
+        "hour": 6,
+        "label": "Rain intensifies",
+        "r24_mm": 90
+      },
+      {
+        "hour": 12,
+        "label": "Heavy rain continues",
+        "r24_mm": 130
+      },
+      {
+        "hour": 24,
+        "label": "Storm peak",
+        "r24_mm": 180
+      }
+    ],
+    "note": "The timeline is a scenario simulation used to demonstrate how the zone-specific percentile engine reacts as rainfall increases. It is NOT a reconstruction of any historical event."
+  },
+  "data_note": "Rainfall series: NASA GPM IMERG-Daily (0.1 deg), 2018-2022, cached locally; R72 = 3-day rolling sum of daily accumulations. Percentiles and CDFs are computed over zone-days, one value per zone per day.",
+  "credibility": {
+    "banner": "SCENARIO-BASED DEMONSTRATION",
+    "notice": "Rainfall severity levels are derived from historical IMERG rainfall percentiles. They are NOT empirically validated landslide-trigger thresholds because dated landslide events were unavailable in the supplied inventory.",
+    "limitations": "Prototype limitation: the supplied landslide inventory does not provide sufficient event dates to calibrate trigger thresholds. The levels shown are rainfall-severity categories relative to each zone's own 2018-2022 regime, combined with a terrain susceptibility index. They are a demonstration aid, not an operational forecast, and not a probability of landslide occurrence.",
+    "forbidden_wording": [
+      "landslide probability = 95%",
+      "landslide will occur",
+      "validated threshold",
+      "prediction accuracy"
+    ],
+    "phase2_status": [
+      {
+        "item": "A: Empirical threshold analysis",
+        "status": "NOT POSSIBLE WITH SUPPLIED DATED EVENT DATA"
+      },
+      {
+        "item": "B: Historical rainfall regime",
+        "status": "COMPLETED"
+      },
+      {
+        "item": "C: Scenario-based trigger demonstration",
+        "status": "COMPLETED"
+      },
+      {
+        "item": "D: Operational prediction",
+        "status": "NOT IMPLEMENTED"
+      }
+    ]
+  },
+  "layer": {
+    "name": "Final scenario zones (Phase 1C consolidated)",
+    "n_zones": 737,
+    "source": "outputs/zoning/final_grid_features.csv + final_zones.geojson",
+    "rain_years": [
+      2018,
+      2019,
+      2020,
+      2021,
+      2022
+    ]
+  },
+  "preset_summary": {
+    "NORMAL": {
+      "percentile": 0.5,
+      "r24_mm_median": 6.062,
+      "r72_mm_median": 26.66,
+      "priority_counts": {
+        "NORMAL": 732,
+        "WATCH": 5,
+        "WARNING": 0,
+        "HIGH": 0
+      },
+      "severity_counts": {
+        "NORMAL": 737,
+        "WATCH": 0,
+        "WARNING": 0,
+        "HIGH": 0
+      }
+    },
+    "HEAVY": {
+      "percentile": 0.75,
+      "r24_mm_median": 16.094,
+      "r72_mm_median": 51.166,
+      "priority_counts": {
+        "NORMAL": 0,
+        "WATCH": 732,
+        "WARNING": 5,
+        "HIGH": 0
+      },
+      "severity_counts": {
+        "NORMAL": 0,
+        "WATCH": 737,
+        "WARNING": 0,
+        "HIGH": 0
+      }
+    },
+    "VERY_HEAVY": {
+      "percentile": 0.9,
+      "r24_mm_median": 32.853,
+      "r72_mm_median": 86.568,
+      "priority_counts": {
+        "NORMAL": 0,
+        "WATCH": 0,
+        "WARNING": 732,
+        "HIGH": 5
+      },
+      "severity_counts": {
+        "NORMAL": 0,
+        "WATCH": 0,
+        "WARNING": 737,
+        "HIGH": 0
+      }
+    },
+    "EXTREME": {
+      "percentile": 0.95,
+      "r24_mm_median": 48.651,
+      "r72_mm_median": 113.889,
+      "priority_counts": {
+        "NORMAL": 0,
+        "WATCH": 0,
+        "WARNING": 0,
+        "HIGH": 737
+      },
+      "severity_counts": {
+        "NORMAL": 0,
+        "WATCH": 0,
+        "WARNING": 0,
+        "HIGH": 737
+      }
+    }
+  }
+}

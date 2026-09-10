@@ -54,15 +54,22 @@ python run_pipeline.py
 # Skip download if cache exists
 python run_pipeline.py --skip-download
 
-# Launch dashboard
-streamlit run app.py
+# Launch the NER-LAMP React frontend (scenario-based demonstration)
+cd frontend
+npm install
+npm run dev          # http://localhost:5173
 ```
 
 ## Project Structure
 ```
 ├── config.py                  # All settings — edit this first
 ├── run_pipeline.py            # End-to-end orchestrator
-├── app.py                     # Streamlit dashboard
+├── run_phase1c.py             # Phase 1C zone consolidation driver
+├── scenario_engine.py         # Phase 2C scenario warning engine (shared)
+├── build_scenario_data.py     # Builds the React data bundle
+├── frontend/                  # NER-LAMP React (Vite) frontend
+│   ├── src/main.jsx           # Interactive scenario map + engine
+│   └── public/data/           # scenario_zones.geojson + scenario_meta.json
 ├── data/
 │   ├── imerg_fetcher.py       # IMERG OPeNDAP download & caching
 │   ├── dem_fetcher.py         # OpenTopography NASADEM retrieval
@@ -96,7 +103,7 @@ NASA GLC      → landslide labels
                     ↓
      hazard_probability_map.geojson
                     ↓
-     Streamlit dashboard
+     NER-LAMP React frontend (scenario demonstration)
 ```
 
 ## Outputs

@@ -1,4 +1,4 @@
-<# Run a cached, no-download demonstration from PowerShell. #>
+<# Run the cached, no-download NER-LAMP React frontend from PowerShell. #>
 $ErrorActionPreference = 'Stop'
-python run_pipeline_zones.py --skip-download
-streamlit run app_demo.py
+Set-Location -LiteralPath (Join-Path $PSScriptRoot 'frontend')
+npm run dev
