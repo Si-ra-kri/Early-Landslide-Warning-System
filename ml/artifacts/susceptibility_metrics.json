@@ -1,0 +1,217 @@
+{
+  "model_version": "spatial_cv_v1",
+  "selected_model": "random_forest",
+  "scoring_basis": "out-of-fold spatial cross-validation predictions (no in-sample inflation)",
+  "features_count": 26,
+  "rainfall_excluded": true,
+  "data_summary": {
+    "n_blocks": 5,
+    "block_strategy": "5 longitudinal spatial corridors (prevents neighbor leakage across train/test)",
+    "block_positive_rates": {
+      "corridor_0": 0.196,
+      "corridor_1": 0.177,
+      "corridor_2": 0.245,
+      "corridor_3": 0.218,
+      "corridor_4": 0.115
+    },
+    "block_sizes": {
+      "corridor_0": 148,
+      "corridor_1": 147,
+      "corridor_2": 147,
+      "corridor_3": 147,
+      "corridor_4": 148
+    },
+    "total_events_joined": 1041,
+    "atlas_unique_records": 1045,
+    "n_positive_zones": 140,
+    "n_negative_zones": 597,
+    "positive_rate": 0.19
+  },
+  "baseline_comparison": {
+    "name": "Legacy terrain index (slope+TRI, median-clipped)",
+    "roc_auc": 0.4427,
+    "pr_auc": 0.1735,
+    "class_counts": {
+      "LOW": 720,
+      "MODERATE": 12,
+      "HIGH": 5
+    }
+  },
+  "models_spatial_cv": [
+    {
+      "model": "random_forest",
+      "spatial_cv_roc_auc": 0.7258,
+      "spatial_cv_roc_auc_mean_fold": 0.7208,
+      "spatial_cv_roc_auc_std_fold": 0.07,
+      "fold_aucs": [
+        0.5891,
+        0.7682,
+        0.7861,
+        0.7147,
+        0.746
+      ],
+      "spatial_cv_pr_auc": 0.387,
+      "brier_score": 0.1378,
+      "calibration_bins": [
+        {
+          "mean_predicted": 0.049,
+          "observed_rate": 0.057
+        },
+        {
+          "mean_predicted": 0.106,
+          "observed_rate": 0.081
+        },
+        {
+          "mean_predicted": 0.146,
+          "observed_rate": 0.163
+        },
+        {
+          "mean_predicted": 0.187,
+          "observed_rate": 0.139
+        },
+        {
+          "mean_predicted": 0.265,
+          "observed_rate": 0.293
+        },
+        {
+          "mean_predicted": 0.417,
+          "observed_rate": 0.407
+        }
+      ]
+    },
+    {
+      "model": "hist_gradient_boosting",
+      "spatial_cv_roc_auc": 0.6925,
+      "spatial_cv_roc_auc_mean_fold": 0.688,
+      "spatial_cv_roc_auc_std_fold": 0.0765,
+      "fold_aucs": [
+        0.551,
+        0.6743,
+        0.7337,
+        0.7037,
+        0.7772
+      ],
+      "spatial_cv_pr_auc": 0.3206,
+      "brier_score": 0.1547,
+      "calibration_bins": [
+        {
+          "mean_predicted": 0.008,
+          "observed_rate": 0.057
+        },
+        {
+          "mean_predicted": 0.024,
+          "observed_rate": 0.081
+        },
+        {
+          "mean_predicted": 0.053,
+          "observed_rate": 0.203
+        },
+        {
+          "mean_predicted": 0.104,
+          "observed_rate": 0.172
+        },
+        {
+          "mean_predicted": 0.212,
+          "observed_rate": 0.26
+        },
+        {
+          "mean_predicted": 0.519,
+          "observed_rate": 0.366
+        }
+      ]
+    },
+    {
+      "model": "logistic_regression",
+      "spatial_cv_roc_auc": 0.6814,
+      "spatial_cv_roc_auc_mean_fold": 0.6763,
+      "spatial_cv_roc_auc_std_fold": 0.0804,
+      "fold_aucs": [
+        0.5528,
+        0.6827,
+        0.8043,
+        0.6542,
+        0.6875
+      ],
+      "spatial_cv_pr_auc": 0.3009,
+      "brier_score": 0.1487,
+      "calibration_bins": [
+        {
+          "mean_predicted": 0.016,
+          "observed_rate": 0.041
+        },
+        {
+          "mean_predicted": 0.072,
+          "observed_rate": 0.122
+        },
+        {
+          "mean_predicted": 0.133,
+          "observed_rate": 0.163
+        },
+        {
+          "mean_predicted": 0.192,
+          "observed_rate": 0.197
+        },
+        {
+          "mean_predicted": 0.262,
+          "observed_rate": 0.285
+        },
+        {
+          "mean_predicted": 0.427,
+          "observed_rate": 0.333
+        }
+      ]
+    }
+  ],
+  "new_band_cutoffs": {
+    "moderate_p60": 0.1888,
+    "high_p85": 0.3371
+  },
+  "new_class_counts": {
+    "LOW": 442,
+    "MODERATE": 184,
+    "HIGH": 111
+  },
+  "top_features": [
+    {
+      "feature": "bare_fraction",
+      "importance": 0.1559
+    },
+    {
+      "feature": "forest_fraction",
+      "importance": 0.0728
+    },
+    {
+      "feature": "soil_phh2o_mean",
+      "importance": 0.0717
+    },
+    {
+      "feature": "dem_elev_m",
+      "importance": 0.066
+    },
+    {
+      "feature": "soil_soc_mean",
+      "importance": 0.0646
+    },
+    {
+      "feature": "dem_slope_deg",
+      "importance": 0.0589
+    },
+    {
+      "feature": "soil_clay_mean",
+      "importance": 0.0559
+    },
+    {
+      "feature": "soil_bdod_mean",
+      "importance": 0.0524
+    },
+    {
+      "feature": "dem_tri",
+      "importance": 0.0493
+    },
+    {
+      "feature": "cropland_fraction",
+      "importance": 0.048
+    }
+  ],
+  "honesty_note": "Scores represent RELATIVE terrain/environmental susceptibility rank trained on historical reported landslide presence (atlas_arunachal.csv). They are NOT guaranteed probabilities of future landslides: the inventory carries strong road-corridor reporting bias (valleys near highways are mapped far more densely than remote high-altitude terrain), and rainfall is excluded from this static layer."
+}

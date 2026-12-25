@@ -1,0 +1,121 @@
+{
+  "window": "2022-06-01 to 2022-09-30 (monsoon holdout check)",
+  "baseline_source": "NASA GPM IMERG-Daily V07B (satellite, 0.1 deg)",
+  "live_source": "Open-Meteo Historical Archive / ERA5 (reanalysis backing live API)",
+  "sample_zones": 9,
+  "total_zone_days": 1098,
+  "overall": {
+    "imerg_mean_mm_day": 11.09,
+    "open_meteo_mean_mm_day": 16.19,
+    "mean_bias_mm_day": 5.1,
+    "rmse_mm_day": 20.31,
+    "ratio_open_meteo_to_imerg": 1.46,
+    "pearson_r": 0.363,
+    "imerg_p90_mm": 27.61,
+    "open_meteo_p90_mm": 38.58,
+    "imerg_p95_mm": 39.83,
+    "open_meteo_p95_mm": 50.45
+  },
+  "per_zone": [
+    {
+      "zone_id": "Z00416",
+      "lat": 27.791,
+      "lon": 91.63,
+      "elev_m": 4484.0,
+      "n_days": 122,
+      "imerg_mean_mm": 4.92,
+      "open_meteo_mean_mm": 8.44,
+      "mean_bias_mm_day": 3.52,
+      "pearson_r": 0.167
+    },
+    {
+      "zone_id": "Z00437",
+      "lat": 27.742,
+      "lon": 92.849,
+      "elev_m": 2548.0,
+      "n_days": 122,
+      "imerg_mean_mm": 10.6,
+      "open_meteo_mean_mm": 28.88,
+      "mean_bias_mm_day": 18.28,
+      "pearson_r": 0.151
+    },
+    {
+      "zone_id": "Z00154",
+      "lat": 28.233,
+      "lon": 93.538,
+      "elev_m": 2764.0,
+      "n_days": 122,
+      "imerg_mean_mm": 14.64,
+      "open_meteo_mean_mm": 13.63,
+      "mean_bias_mm_day": -1.01,
+      "pearson_r": 0.217
+    },
+    {
+      "zone_id": "Z00267",
+      "lat": 28.409,
+      "lon": 94.111,
+      "elev_m": 2518.0,
+      "n_days": 122,
+      "imerg_mean_mm": 12.56,
+      "open_meteo_mean_mm": 12.21,
+      "mean_bias_mm_day": -0.35,
+      "pearson_r": 0.381
+    },
+    {
+      "zone_id": "Z00647",
+      "lat": 28.876,
+      "lon": 94.663,
+      "elev_m": 1640.0,
+      "n_days": 122,
+      "imerg_mean_mm": 14.87,
+      "open_meteo_mean_mm": 20.86,
+      "mean_bias_mm_day": 5.99,
+      "pearson_r": 0.483
+    },
+    {
+      "zone_id": "Z00402",
+      "lat": 26.888,
+      "lon": 95.338,
+      "elev_m": 686.0,
+      "n_days": 122,
+      "imerg_mean_mm": 12.15,
+      "open_meteo_mean_mm": 14.05,
+      "mean_bias_mm_day": 1.9,
+      "pearson_r": 0.357
+    },
+    {
+      "zone_id": "Z00720",
+      "lat": 27.8,
+      "lon": 95.858,
+      "elev_m": 138.0,
+      "n_days": 122,
+      "imerg_mean_mm": 10.69,
+      "open_meteo_mean_mm": 18.5,
+      "mean_bias_mm_day": 7.81,
+      "pearson_r": 0.563
+    },
+    {
+      "zone_id": "Z00286",
+      "lat": 28.532,
+      "lon": 96.318,
+      "elev_m": 3786.0,
+      "n_days": 122,
+      "imerg_mean_mm": 8.24,
+      "open_meteo_mean_mm": 14.36,
+      "mean_bias_mm_day": 6.12,
+      "pearson_r": 0.492
+    },
+    {
+      "zone_id": "Z00382",
+      "lat": 27.951,
+      "lon": 97.34,
+      "elev_m": 4033.0,
+      "n_days": 122,
+      "imerg_mean_mm": 11.14,
+      "open_meteo_mean_mm": 14.81,
+      "mean_bias_mm_day": 3.67,
+      "pearson_r": 0.399
+    }
+  ],
+  "interpretation": "Over 1098 monsoon zone-days, Open-Meteo (ERA5) averages 16.19 mm/day vs NASA IMERG's 11.09 mm/day (bias +5.10 mm/day, ratio 1.46x, r=0.36). Because the two sources differ in magnitude, raw Open-Meteo millimeters should NOT be treated as interchangeable with IMERG CDF percentiles without bias correction."
+}

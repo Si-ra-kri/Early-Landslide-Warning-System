@@ -1,0 +1,253 @@
+{
+  "input_file": "data_files/gsi_landslide_inventory.parquet",
+  "national_rows": 30842,
+  "searched_text_columns": [
+    "SLIDE_NO",
+    "GEOLOGY",
+    "STRUCTURE",
+    "ABSTRACT",
+    "TRIGGERING",
+    "REMARKS",
+    "ALERT",
+    "STATE",
+    "DISTRICT",
+    "TOPOSHEET",
+    "SLIDE_NAME",
+    "ACTIVITY",
+    "STYLE",
+    "NH_SH_LOCATION",
+    "MATERIAL_TYPE",
+    "MOVEMENT_TYPE",
+    "MOVEMENT_RATE",
+    "DISTRIBUTION",
+    "FAILURE_MECHANISM",
+    "GEOMORPHOLOGY",
+    "HYDROLOGICAL_CONDITION",
+    "LANDUSE_LANDCOVER",
+    "PERSONS_DEATH",
+    "PEOPLE_AFFECTED",
+    "LIVESTOCK_AFFECTED",
+    "COMMUNICATION_AFFECTED",
+    "LANDUSE_AFFECTED",
+    "PRE_REMEDIAL_MEASURES",
+    "INFRASTRUCTURE_AFFECTED",
+    "GEOSCIENTIFIC_CAUSE"
+  ],
+  "excluded_columns": [
+    "CITATION",
+    "IMAGE_LANDSLIDE",
+    "PHOTOS",
+    "REPORT",
+    "REPORT_LANDSLIDE",
+    "geometry"
+  ],
+  "arunachal_pradesh": {
+    "total_rows": 1048,
+    "distinct_valid_dates": 8,
+    "unique_slides_with_date": 15,
+    "unique_slide_date_pairs": 16,
+    "dates": [
+      "2016-04-22",
+      "2016-04-23",
+      "2016-07-01",
+      "2016-07-16",
+      "2016-07-17",
+      "2017-07-11",
+      "2020-09-20",
+      "2020-10-02"
+    ],
+    "sample_records": [
+      {
+        "slide_no": "ARN/TWNG/78M14/2016/0014",
+        "state": "Arunachal Pradesh",
+        "district": "Tawang",
+        "iso_date": "2016-04-22",
+        "source_column": "ABSTRACT",
+        "snippet": "This slide was triggered by heavy and incessant rains during the preceding days in the area which occurred on 22.4.2016. The slide had devel"
+      },
+      {
+        "slide_no": "ARN/TWG/78M14/2016/0026",
+        "state": "Arunachal Pradesh",
+        "district": "Tawang",
+        "iso_date": "2016-04-23",
+        "source_column": "REMARKS",
+        "snippet": "This debris slide was triggered by heavy and incessant rainfall during the recent 22 \u2013 23 April 2016 in that area. Since the area exposes ma"
+      },
+      {
+        "slide_no": "ARN/TWNG/78M14/2016/0003",
+        "state": "Arunachal Pradesh",
+        "district": "Tawang",
+        "iso_date": "2016-04-23",
+        "source_column": "ABSTRACT",
+        "snippet": "As per local information, this slide was triggered by heavy and incessant rainfall during the recent 22 \u2013 23 April 2016. Geologically, the a"
+      },
+      {
+        "slide_no": "ARN/TWNG/78M14/2016/0015",
+        "state": "Arunachal Pradesh",
+        "district": "Tawang",
+        "iso_date": "2016-04-23",
+        "source_column": "ABSTRACT",
+        "snippet": "This debris slide was triggered by heavy downfall during the incessant rains on 23.4.2016. During heavy precipitation, the thick overburden "
+      },
+      {
+        "slide_no": "ARN/TWNG/78M14/2016/0024",
+        "state": "Arunachal Pradesh",
+        "district": "Tawang",
+        "iso_date": "2016-04-23",
+        "source_column": "ABSTRACT",
+        "snippet": "As per local information, this slide was triggered by rains during heavy and incessant rainfall on 23rd April 2016 in the area. The area is "
+      },
+      {
+        "slide_no": "AR/WKG/83A12/2021/051",
+        "state": "Arunachal Pradesh",
+        "district": "West Kameng",
+        "iso_date": "2016-07-01",
+        "source_column": "ABSTRACT",
+        "snippet": "The major and fatal landslide occurred on a hill slope located to the SE of Bhalukpong Circuit House. The landslide occurred on 01.07.2016 a"
+      },
+      {
+        "slide_no": "ARN/LS/83E15/2016/02",
+        "state": "Arunachal Pradesh",
+        "district": "Lower Subansiri",
+        "iso_date": "2016-07-16",
+        "source_column": "REMARKS",
+        "snippet": "First initiated on 16st July, 2016"
+      },
+      {
+        "slide_no": "ARN/LS/83E15/2016/04",
+        "state": "Arunachal Pradesh",
+        "district": "Lower Subansiri",
+        "iso_date": "2016-07-16",
+        "source_column": "REMARKS",
+        "snippet": "Slide initiated due to Extensive slope cut for road widening. Landslide initiated on 16th  July, 2016"
+      },
+      {
+        "slide_no": "ARN/LS/83E15/2016/03",
+        "state": "Arunachal Pradesh",
+        "district": "Lower Subansiri",
+        "iso_date": "2016-07-17",
+        "source_column": "REMARKS",
+        "snippet": "Further activity under adverse hydrological conditions cannot be ruled out considering the weak slope forming material, steep slope, heavily"
+      },
+      {
+        "slide_no": "ARN/LS/83E15/2016/05",
+        "state": "Arunachal Pradesh",
+        "district": "Lower Subansiri",
+        "iso_date": "2016-07-17",
+        "source_column": "REMARKS",
+        "snippet": "Slide initiated due to Extensive slope cut for road widening. Landslide initiated on 17th  July, 2016"
+      },
+      {
+        "slide_no": "ARN/LS/83E15/2016/06",
+        "state": "Arunachal Pradesh",
+        "district": "Lower Subansiri",
+        "iso_date": "2016-07-17",
+        "source_column": "REMARKS",
+        "snippet": "Slide initiated due to Extensive slope cut for road widening. Landslide initiated on 17th  July, 2016"
+      },
+      {
+        "slide_no": "ARN/LS/83E15/2016/07",
+        "state": "Arunachal Pradesh",
+        "district": "Lower Subansiri",
+        "iso_date": "2016-07-17",
+        "source_column": "REMARKS",
+        "snippet": "Slide initiated due to Extensive slope cut for road widening. Landslide initiated on 17th  July, 2016"
+      },
+      {
+        "slide_no": "ARN/LS/83E15/2016/08",
+        "state": "Arunachal Pradesh",
+        "district": "Lower Subansiri",
+        "iso_date": "2016-07-17",
+        "source_column": "REMARKS",
+        "snippet": "Slide initiated due to Extensive slope cut for road widening. Landslide initiated on 17th  July, 2016"
+      },
+      {
+        "slide_no": "ARN/PAP/83E12/2017/01",
+        "state": "Arunachal Pradesh",
+        "district": "Papum Pare",
+        "iso_date": "2017-07-11",
+        "source_column": "REMARKS",
+        "snippet": "Improper/unscientific slope excavation for road widening is largely accounted for the initiation of the landslide. Landslide occurred on 11t"
+      },
+      {
+        "slide_no": "AP/LDV/82P16/2022/151",
+        "state": "Arunachal Pradesh",
+        "district": "Lower Dibang Valley",
+        "iso_date": "2020-09-20",
+        "source_column": "INFRASTRUCTURE_AFFECTED",
+        "snippet": "Road was blocked from 20-09-20 to 02-10-2020."
+      },
+      {
+        "slide_no": "AP/LDV/82P16/2022/151",
+        "state": "Arunachal Pradesh",
+        "district": "Lower Dibang Valley",
+        "iso_date": "2020-10-02",
+        "source_column": "INFRASTRUCTURE_AFFECTED",
+        "snippet": "Road was blocked from 20-09-20 to 02-10-2020."
+      }
+    ]
+  },
+  "northeast_india": {
+    "total_rows": 8546,
+    "distinct_valid_dates": 50,
+    "unique_slides_with_date": 93,
+    "unique_slide_date_pairs": 99,
+    "dates": [
+      "2010-06-20",
+      "2013-07-12",
+      "2013-09-07",
+      "2013-10-06",
+      "2014-05-10",
+      "2014-06-24",
+      "2014-06-27",
+      "2014-07-01",
+      "2014-07-08",
+      "2014-07-11",
+      "2014-08-16",
+      "2014-08-24",
+      "2014-08-26",
+      "2014-09-23",
+      "2014-10-10",
+      "2015-07-25",
+      "2016-04-18",
+      "2016-04-22",
+      "2016-04-23",
+      "2016-05-15",
+      "2016-05-17",
+      "2016-05-18",
+      "2016-05-22",
+      "2016-05-27",
+      "2016-06-22",
+      "2016-07-01",
+      "2016-07-09",
+      "2016-07-14",
+      "2016-07-16",
+      "2016-07-17",
+      "2016-07-20",
+      "2016-08-20",
+      "2016-08-31",
+      "2016-09-17",
+      "2016-12-06",
+      "2017-04-05",
+      "2017-05-13",
+      "2017-06-13",
+      "2017-06-14",
+      "2017-06-16",
+      "2017-06-17",
+      "2017-07-03",
+      "2017-07-04",
+      "2017-07-09",
+      "2017-07-11",
+      "2017-10-22",
+      "2018-06-21",
+      "2018-11-11",
+      "2020-09-20",
+      "2020-10-02"
+    ]
+  },
+  "threshold_feasibility": {
+    "can_fit_arunachal_zone_thresholds": false,
+    "minimum_recommended_distinct_dates": 30,
+    "verdict": "Insufficient verified event dates for empirical zone-specific rainfall thresholds. Regex-extracted dates from free text (e.g. REMARKS/ABSTRACT) may mix report/inspection dates with event dates and cover only a handful of slides across 737 zones. Do NOT claim validated empirical trigger thresholds."
+  }
+}
