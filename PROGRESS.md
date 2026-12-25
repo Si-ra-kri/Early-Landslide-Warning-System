@@ -3,27 +3,38 @@
 > Read this file first on any session restart. Updated after every working step.
 
 ## Status Summary
-- **Current stage:** Stage 2 — Thin API, DB, and React/TS frontend
+- **Current stage:** All local engineering, science, CI/CD, and docs complete — ready for final GitHub push & cloud deployment
 - **Repo:** `C:\Users\siva\Documents\SIH Prototype 2026` (`main` branch, origin `Si-ra-kri/Early-Landslide-Warning-System`)
-- **Public URL:** Not deployed yet (needs user accounts/secrets for Neon, Render, Vercel, and GitHub push)
+- **Public URL:** Pending user account connection (Neon + Render + Vercel)
 
 ## Done
 - [x] **Stage 1: Audit & feasibility check** (`docs/audit.md`, `docs/decisions.md`)
-  - Verified `scenario_zones.geojson`: 737 zones, 0 missing props, 3.33 MB raw / 1.21 MB gzip.
-  - Verified `susc_class`: 720 LOW, 12 MODERATE, 5 HIGH (caused by median-centered clipping + 0.60 cutoff).
-  - Verified `cache/imerg_daily_arunachal`: 732 real non-zero `.npy` grids (2018-06-01 to 2023-09-30; 2018–2022 used for CDFs, 2023 is 122-day holdout).
-  - Verified `data_files/atlas_arunachal.csv`: 1,048 records, 3 duplicate `SLIDE_NO`, year-only `INITIATION`/`REACTIVATION` (mostly 0).
-  - Verified `data_files/gsi_landslide_inventory.parquet`: 30,842 national rows, 8,546 NE rows, 1,048 Arunachal rows; free-text dates present (rough regex: 11 raw strings in AR, many false positives in NE).
-  - Checked 2026 free tiers: Neon (1 GB, 100 CU-h, PostGIS free), Render (750 h/mo, 15m spin-down, ephemeral FS), Vercel Hobby (non-commercial, 100 GB/mo), Open-Meteo (free non-commercial, no key, 10k calls/day).
-  - Verified no secrets are tracked in git (only `.env.example`).
+- [x] **Stage 2: Backend API + DB + Docker** (`backend/`)
+  - FastAPI (`app/main.py`) with GZip, CORS, request-ID logging, `/api/health`, `/api/zones` (ETag + simplified 309 KB gzip), `/api/zones/lookup` (PostGIS `ST_Contains` + Shapely fallback), `/api/zones/{id}`, `/api/meta`, `/api/status/latest`, `/api/runs`, `/api/scenario`, `/api/alerts/test`, `/api/alerts/recent`, `/api/ingest/run`.
+  - Explicit PostGIS schema (`backend/sql/001_init.sql`) + SQLite compatibility for Docker-free dev & fast tests.
+  - Idempotent `python -m app.seed` loads 737 zones + ML scores (`ml/artifacts/susceptibility_scores.json`).
+  - `backend/Dockerfile`, `frontend/Dockerfile`, `docker-compose.yml`, `render.yaml`, `frontend/vercel.json`.
+- [x] **Stage 3: Daily rainfall ingestion & scoring** (`backend/app/ingestion.py`, `app/ingest.py`, `app/scoring.py`)
+  - Live Open-Meteo run verified: **737/737 zones updated in ~5–8s** (`2026-12-24`, `NORMAL: 626 / WATCH: 111 / WARNING: 0 / HIGH: 0` with ML susceptibility).
+  - Exponential-backoff retries, `>=95%` coverage guard, last-good fallback ledger, `off_season` notice, `is_simulated` labeling.
+- [x] **Stage 4: Tests, CI/CD, health, logging, test alert**
+  - `backend/tests/` (`pytest`: 9 passed, `ruff`: clean).
+  - `.github/workflows/ci.yml` & `.github/workflows/daily_ingest.yml`.
+  - `frontend/playwright.config.ts` & `frontend/e2e/smoke.spec.ts`.
+  - Webhook / `ntfy.sh` single test alert dispatcher with DB audit log fallback.
+- [x] **Stage 5: Science upgrades (`ml/`)**
+  - `ml/dated_events_audit.py`: **8 valid distinct dates in Arunachal (15 slides)**, 50 in NE India (93 slides) → honest verdict: insufficient for zone-specific empirical thresholds.
+  - `ml/bias_check.py`: Open-Meteo (ERA5) vs NASA IMERG over 1,098 Jun–Sep 2022 zone-days → Open-Meteo `16.19` vs IMERG `11.09 mm/day` (`+5.10`, **`1.46×`**, `r=0.363`).
+  - `ml/susceptibility.py`: 5-fold longitudinal corridor `GroupKFold` Random Forest (26 static features, rainfall excluded) → **ROC-AUC `0.7258`** vs legacy `0.4427`, PR-AUC `0.3870`, Brier `0.1378`, balanced bands (442 LOW / 184 MOD / 111 HIGH).
+- [x] **Stage 6: TypeScript mobile frontend & documentation**
+  - Upgraded `frontend/` to strict TypeScript + React 19 + Vite 8 + Leaflet (`tsc --noEmit && vite build`).
+  - Rewrote `README.md` with Mermaid architecture diagram, setup, limitations, demo steps.
+  - Wrote `docs/interview.md` (3-minute demo script, decision table, 10 likely Q&A).
 
-## Next
-- [ ] **Stage 2:** Build FastAPI + PostgreSQL/PostGIS backend (`backend/`) with idempotent seed from `scenario_zones.geojson`, simplified GeoJSON serving, and spatial point-in-zone lookup. Upgrade `frontend/` to clean TypeScript + mobile-responsive Leaflet UI. Add `Dockerfile` and `docker-compose.yml`.
-- [ ] **Stage 3:** Add daily Open-Meteo rainfall ingestion (retries, backoff, timeouts, last-good fallback, data timestamps, out-of-season notice, bias documentation) + zone scoring persistence.
-- [ ] **Stage 4:** Add pytest suite, Playwright smoke tests, GitHub Actions CI + daily ingest workflow, health/readiness endpoints, structured logging, and one clean test alert dispatch.
-- [ ] **Stage 5:** Run reproducible GSI dated-events audit (`ml/dated_events_audit.py`), Open-Meteo vs IMERG bias check (`ml/bias_check.py`), and spatial-CV susceptibility model (`ml/susceptibility.py`) using real features + `atlas_arunachal.csv`.
-- [ ] **Stage 6:** Update `README.md`, write `docs/interview.md`, verify local stack & tests, prepare deployment blueprint (`render.yaml`, `frontend/vercel.json`) and list exact user actions to go live.
-
-## Blockers / Needs From User (when ready to deploy)
-- Docker Desktop daemon is currently stopped locally (cannot run `docker compose` until started; Python/Node checks still run natively).
-- Pushing to GitHub and creating/connecting free accounts on **Neon**, **Render**, and **Vercel** require user login & secrets (`DATABASE_URL`, `ADMIN_INGEST_KEY`, optional `ALERT_WEBHOOK_URL`).
+## Needs From User To Go Live (Free Tiers)
+1. Push local commits on `main` to `origin` (`git push origin main`).
+2. Create free **Neon** Postgres project → copy `DATABASE_URL` (`postgresql://...?sslmode=require`).
+3. Add `DATABASE_URL` (and optional `ALERT_WEBHOOK_URL=https://ntfy.sh/<topic>`) to **GitHub Actions Secrets** → run **Daily Rainfall Ingestion** once manually.
+4. Create **Render** Free Blueprint from repo (`render.yaml`) → set `DATABASE_URL` & `CORS_ORIGINS`.
+5. Import **Vercel** Hobby project (root `frontend/`) → set `VITE_API_URL=<render-url>`.
+6. (Optional locally) Start Docker Desktop if you want to verify `docker compose up --build`.
