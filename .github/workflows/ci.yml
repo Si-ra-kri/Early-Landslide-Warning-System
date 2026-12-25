@@ -43,8 +43,10 @@ jobs:
       - name: Typecheck and build
         run: npm run build
       - name: Install Playwright and Chromium
-        run: npm install --no-save @playwright/test@1.55.0 && npx playwright install --with-deps chromium
+        run: |
+          npm install --no-save @playwright/test@1.66.1
+          ./node_modules/.bin/playwright install --with-deps chromium
       - name: Run Playwright smoke tests
         env:
           VITE_API_URL: ''
-        run: npx playwright test --config playwright.config.ts
+        run: ./node_modules/.bin/playwright test --config playwright.config.ts
