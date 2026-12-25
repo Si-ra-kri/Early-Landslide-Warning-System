@@ -19,6 +19,7 @@ on:
 jobs:
   ingest:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: backend
@@ -34,7 +35,7 @@ jobs:
       - name: Verify schema & seed zones (idempotent)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: python -m app.seed
+        run: python -m app.seed --skip-if-seeded
       - name: Run daily Open-Meteo rainfall ingestion
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

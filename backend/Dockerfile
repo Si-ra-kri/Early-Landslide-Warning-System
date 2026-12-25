@@ -24,4 +24,4 @@ ENV SEED_GEOJSON_PATH=/app/seed/scenario_zones.geojson \
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "python -m app.seed && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "python -m app.seed --skip-if-seeded && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

@@ -75,8 +75,9 @@ def seed_database(
     geojson_path: str | None = None,
     ml_scores_path: str | None = None,
     tolerance_deg: float | None = None,
+    skip_if_seeded: bool = False,
 ) -> dict[str, int]:
-    """Upsert all zones from scenario_zones.geojson idempotently."""
+    """Upsert all zones from scenario_zones.geojson idempotently using bulk writes."""
     settings = get_settings()
     gj_path = Path(geojson_path or settings.seed_geojson_path)
     tol = settings.simplify_tolerance_deg if tolerance_deg is None else tolerance_deg
@@ -85,9 +86,19 @@ def seed_database(
 
     payload = json.loads(gj_path.read_text(encoding="utf-8"))
     features = payload.get("features", [])
-    ml_scores, ml_version = _load_optional_ml_scores(ml_scores_path or settings.ml_scores_path)
 
+    if skip_if_seeded:
+        existing_count = int(session.execute(text("SELECT COUNT(*) FROM zones")).scalar_one())
+        if existing_count >= len(features):
+            logger.info("Zones already seeded (%d/%d); skipping re-seed.", existing_count, len(features))
+            return {"inserted": 0, "updated": 0, "total": existing_count, "skipped": 1}
+
+    ml_scores, ml_version = _load_optional_ml_scores(ml_scores_path or settings.ml_scores_path)
     pg = is_postgres_engine(session.get_bind())
+    existing_ids = {row[0] for row in session.execute(text("SELECT zone_id FROM zones")).all()}
+
+    rows: list[dict[str, Any]] = []
+    geom_pairs: list[tuple[str, str]] = []
     inserted = 0
     updated = 0
 
@@ -96,57 +107,77 @@ def seed_database(
         zid = str(props["zone_id"])
         simple_geom = simplify_geojson_geometry(feat["geometry"], tol)
         ml_row = ml_scores.get(zid)
-
-        existing = session.get(Zone, zid)
-        values = {
-            "area_km2": float(props["area_km2"]),
-            "n_cells": int(props["n_cells"]),
-            "centroid_lon": float(props["centroid_lon"]),
-            "centroid_lat": float(props["centroid_lat"]),
-            "dem_elev_m": float(props["dem_elev_m"]),
-            "dem_slope_deg": float(props["dem_slope_deg"]),
-            "dem_tri": float(props["dem_tri"]),
-            "rain_mean": float(props["rain_mean"]),
-            "rain_cv": float(props["rain_cv"]),
-            "geology_class": str(props["geology_class"]),
-            "baseline_susc_score": float(props["susc_score"]),
-            "baseline_susc_class": str(props["susc_class"]),
-            "ml_susc_score": float(ml_row["score"]) if ml_row else None,
-            "ml_susc_class": str(ml_row["class"]) if ml_row else None,
-            "ml_model_version": ml_version if ml_row else None,
-            "r24_p50": float(props["r24_p50"]),
-            "r24_p75": float(props["r24_p75"]),
-            "r24_p90": float(props["r24_p90"]),
-            "r24_p95": float(props["r24_p95"]),
-            "r24_p99": float(props["r24_p99"]),
-            "r72_p50": float(props["r72_p50"]),
-            "r72_p75": float(props["r72_p75"]),
-            "r72_p90": float(props["r72_p90"]),
-            "r72_p95": float(props["r72_p95"]),
-            "r24_cdf": [float(v) for v in props["r24_cdf"]],
-            "r72_cdf": [float(v) for v in props["r72_cdf"]],
-            "cdf_pts": [float(v) for v in props["cdf_pts"]],
-            "geometry_simple_json": simple_geom,
-        }
-
-        if existing is None:
-            session.add(Zone(zone_id=zid, **values))
-            inserted += 1
-        else:
-            for k, v in values.items():
-                setattr(existing, k, v)
+        if zid in existing_ids:
             updated += 1
+        else:
+            inserted += 1
 
+        rows.append(
+            {
+                "zone_id": zid,
+                "area_km2": float(props["area_km2"]),
+                "n_cells": int(props["n_cells"]),
+                "centroid_lon": float(props["centroid_lon"]),
+                "centroid_lat": float(props["centroid_lat"]),
+                "dem_elev_m": float(props["dem_elev_m"]),
+                "dem_slope_deg": float(props["dem_slope_deg"]),
+                "dem_tri": float(props["dem_tri"]),
+                "rain_mean": float(props["rain_mean"]),
+                "rain_cv": float(props["rain_cv"]),
+                "geology_class": str(props["geology_class"]),
+                "baseline_susc_score": float(props["susc_score"]),
+                "baseline_susc_class": str(props["susc_class"]),
+                "ml_susc_score": float(ml_row["score"]) if ml_row else None,
+                "ml_susc_class": str(ml_row["class"]) if ml_row else None,
+                "ml_model_version": ml_version if ml_row else None,
+                "r24_p50": float(props["r24_p50"]),
+                "r24_p75": float(props["r24_p75"]),
+                "r24_p90": float(props["r24_p90"]),
+                "r24_p95": float(props["r24_p95"]),
+                "r24_p99": float(props["r24_p99"]),
+                "r72_p50": float(props["r72_p50"]),
+                "r72_p75": float(props["r72_p75"]),
+                "r72_p90": float(props["r72_p90"]),
+                "r72_p95": float(props["r72_p95"]),
+                "r24_cdf": [float(v) for v in props["r24_cdf"]],
+                "r72_cdf": [float(v) for v in props["r72_cdf"]],
+                "cdf_pts": [float(v) for v in props["cdf_pts"]],
+                "geometry_simple_json": simple_geom,
+            }
+        )
         if pg:
-            mp = _to_multipolygon(feat["geometry"])
-            session.flush()
+            geom_pairs.append((zid, _to_multipolygon(feat["geometry"]).wkt))
+
+    if pg:
+        from sqlalchemy.dialects.postgresql import insert as dialect_insert
+    else:
+        from sqlalchemy.dialects.sqlite import insert as dialect_insert
+
+    batch_size = 50
+    for i in range(0, len(rows), batch_size):
+        chunk = rows[i : i + batch_size]
+        stmt = dialect_insert(Zone).values(chunk)
+        update_cols = {c: stmt.excluded[c] for c in chunk[0].keys() if c != "zone_id"}
+        session.execute(
+            stmt.on_conflict_do_update(index_elements=["zone_id"], set_=update_cols)
+        )
+
+    if pg and geom_pairs:
+        for i in range(0, len(geom_pairs), 50):
+            chunk = geom_pairs[i : i + 50]
+            placeholders = ", ".join(f"(:z{k}, :w{k})" for k in range(len(chunk)))
+            params: dict[str, Any] = {}
+            for k, (zid, wkt) in enumerate(chunk):
+                params[f"z{k}"] = zid
+                params[f"w{k}"] = wkt
             session.execute(
                 text(
-                    "UPDATE zones "
-                    "SET geom = ST_Multi(ST_MakeValid(ST_GeomFromText(:wkt, 4326))) "
-                    "WHERE zone_id = :zid"
+                    "UPDATE zones AS z "
+                    "SET geom = ST_Multi(ST_MakeValid(ST_GeomFromText(v.wkt, 4326))) "
+                    f"FROM (VALUES {placeholders}) AS v(zone_id, wkt) "
+                    "WHERE z.zone_id = v.zone_id"
                 ),
-                {"wkt": mp.wkt, "zid": zid},
+                params,
             )
 
     session.commit()
@@ -161,10 +192,20 @@ def seed_database(
 
 
 def main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Seed Arunachal Pradesh zones into DB")
+    parser.add_argument(
+        "--skip-if-seeded",
+        action="store_true",
+        help="Skip full upsert if all zones already exist in DB (fast daily cron check)",
+    )
+    args = parser.parse_args()
+
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     init_db()
     with SessionLocal() as session:
-        result = seed_database(session)
+        result = seed_database(session, skip_if_seeded=args.skip_if_seeded)
     print(json.dumps(result))
 
 

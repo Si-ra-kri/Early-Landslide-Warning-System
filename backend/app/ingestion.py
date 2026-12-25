@@ -18,10 +18,11 @@ from typing import Any
 
 import httpx
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from app.alerts import dispatch_alert
 from app.config import get_settings
+from app.db import is_postgres_engine
 from app.models import IngestionRun, RainfallHistory, Zone, ZoneLatestStatus
 from app.scoring import (
     RAIN_PRESETS,
@@ -175,7 +176,8 @@ def _upsert_scores(
 ) -> tuple[int, dict[str, int], str | None]:
     priority_counts = {"NORMAL": 0, "WATCH": 0, "WARNING": 0, "HIGH": 0}
     obs_date: str | None = None
-    updated = 0
+    latest_rows: list[dict[str, Any]] = []
+    history_rows: list[dict[str, Any]] = []
 
     for z in zones:
         reading = readings.get(z.zone_id)
@@ -195,61 +197,68 @@ def _upsert_scores(
         season = get_season_status(reading["observation_date"])
         priority_counts[scored["priority"]] = priority_counts.get(scored["priority"], 0) + 1
 
-        existing = session.get(ZoneLatestStatus, z.zone_id)
-        values = {
-            "run_id": run.id,
-            "observation_date": reading["observation_date"],
-            "source": source,
-            "is_simulated": is_simulated,
-            "r24_mm": scored["r24_mm"],
-            "r72_mm": scored["r72_mm"],
-            "r24_forecast_mm": reading.get("r24_forecast_mm"),
-            "pctl_r24": scored["pctl_r24"],
-            "pctl_r72": scored["pctl_r72"],
-            "pctl_effective": scored["pctl_effective"],
-            "rainfall_severity": scored["rainfall_severity"],
-            "susc_source": susc_source,
-            "susc_class": susc_class,
-            "priority": scored["priority"],
-            "season_status": season["status"],
+        latest_rows.append(
+            {
+                "zone_id": z.zone_id,
+                "run_id": run.id,
+                "observation_date": reading["observation_date"],
+                "source": source,
+                "is_simulated": is_simulated,
+                "r24_mm": scored["r24_mm"],
+                "r72_mm": scored["r72_mm"],
+                "r24_forecast_mm": reading.get("r24_forecast_mm"),
+                "pctl_r24": scored["pctl_r24"],
+                "pctl_r72": scored["pctl_r72"],
+                "pctl_effective": scored["pctl_effective"],
+                "rainfall_severity": scored["rainfall_severity"],
+                "susc_source": susc_source,
+                "susc_class": susc_class,
+                "priority": scored["priority"],
+                "season_status": season["status"],
+            }
+        )
+        history_rows.append(
+            {
+                "run_id": run.id,
+                "zone_id": z.zone_id,
+                "observation_date": reading["observation_date"],
+                "source": source,
+                "r24_mm": scored["r24_mm"],
+                "r72_mm": scored["r72_mm"],
+                "r24_forecast_mm": reading.get("r24_forecast_mm"),
+                "priority": scored["priority"],
+            }
+        )
+
+    if latest_rows:
+        if is_postgres_engine(session.get_bind()):
+            from sqlalchemy.dialects.postgresql import insert as dialect_insert
+        else:
+            from sqlalchemy.dialects.sqlite import insert as dialect_insert
+
+        stmt_latest = dialect_insert(ZoneLatestStatus).values(latest_rows)
+        update_latest = {
+            c: stmt_latest.excluded[c] for c in latest_rows[0].keys() if c != "zone_id"
         }
-        if existing is None:
-            session.add(ZoneLatestStatus(zone_id=z.zone_id, **values))
-        else:
-            for k, v in values.items():
-                setattr(existing, k, v)
+        session.execute(
+            stmt_latest.on_conflict_do_update(index_elements=["zone_id"], set_=update_latest)
+        )
 
-        # Upsert daily history row (idempotent on zone_id + date + source)
-        hist = session.execute(
-            select(RainfallHistory).where(
-                RainfallHistory.zone_id == z.zone_id,
-                RainfallHistory.observation_date == reading["observation_date"],
-                RainfallHistory.source == source,
+        stmt_hist = dialect_insert(RainfallHistory).values(history_rows)
+        session.execute(
+            stmt_hist.on_conflict_do_update(
+                index_elements=["zone_id", "observation_date", "source"],
+                set_={
+                    "run_id": stmt_hist.excluded.run_id,
+                    "r24_mm": stmt_hist.excluded.r24_mm,
+                    "r72_mm": stmt_hist.excluded.r72_mm,
+                    "r24_forecast_mm": stmt_hist.excluded.r24_forecast_mm,
+                    "priority": stmt_hist.excluded.priority,
+                },
             )
-        ).scalar_one_or_none()
-        if hist is None:
-            session.add(
-                RainfallHistory(
-                    run_id=run.id,
-                    zone_id=z.zone_id,
-                    observation_date=reading["observation_date"],
-                    source=source,
-                    r24_mm=scored["r24_mm"],
-                    r72_mm=scored["r72_mm"],
-                    r24_forecast_mm=reading.get("r24_forecast_mm"),
-                    priority=scored["priority"],
-                )
-            )
-        else:
-            hist.run_id = run.id
-            hist.r24_mm = scored["r24_mm"]
-            hist.r72_mm = scored["r72_mm"]
-            hist.r24_forecast_mm = reading.get("r24_forecast_mm")
-            hist.priority = scored["priority"]
+        )
 
-        updated += 1
-
-    return updated, priority_counts, obs_date
+    return len(latest_rows), priority_counts, obs_date
 
 
 def run_ingestion(
@@ -261,7 +270,15 @@ def run_ingestion(
     """Execute one daily ingestion run with retries and last-good fallback."""
     t0 = time.monotonic()
     started = datetime.now(timezone.utc)
-    zones = list(session.execute(select(Zone).order_by(Zone.zone_id)).scalars().all())
+    zones = list(
+        session.execute(
+            select(Zone)
+            .options(defer(Zone.geometry_simple_json))
+            .order_by(Zone.zone_id)
+        )
+        .scalars()
+        .all()
+    )
     if not zones:
         raise RuntimeError("No zones found in database. Run `python -m app.seed` first.")
 
