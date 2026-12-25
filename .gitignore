@@ -35,6 +35,13 @@ pipeline.log
 *.log
 logs/
 
+# ── Local DB & E2E artifacts ──────────────────────────────────────────────────
+*.db
+*.sqlite
+*.sqlite3
+frontend/test-results/
+frontend/playwright-report/
+
 # ── OS ────────────────────────────────────────────────────────────────────────
 .DS_Store
 Thumbs.db
