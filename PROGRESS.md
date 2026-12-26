@@ -3,9 +3,11 @@
 > Read this file first on any session restart. Updated after every working step.
 
 ## Status Summary
-- **Current stage:** All local engineering, science, CI/CD, and docs complete — ready for final GitHub push & cloud deployment
+- **Current stage:** Deployed live & verified end to end (interview-ready)
 - **Repo:** `C:\Users\siva\Documents\SIH Prototype 2026` (`main` branch, origin `Si-ra-kri/Early-Landslide-Warning-System`)
-- **Public URL:** Pending user account connection (Neon + Render + Vercel)
+- **Public Frontend (Vercel):** https://early-landslide-warning-system.vercel.app
+- **Public API (Render Free):** https://arunachal-landslide-api.onrender.com (`/api/health`, `/docs`)
+- **Database (Neon PostGIS):** `small-term-04911652` (`arunachal landslides`, `production`, 737 zones seeded)
 
 ## Done
 - [x] **Stage 1: Audit & feasibility check** (`docs/audit.md`, `docs/decisions.md`)
@@ -31,10 +33,15 @@
   - Rewrote `README.md` with Mermaid architecture diagram, setup, limitations, demo steps.
   - Wrote `docs/interview.md` (3-minute demo script, decision table, 10 likely Q&A).
 
-## Needs From User To Go Live (Free Tiers)
-1. Push local commits on `main` to `origin` (`git push origin main`).
-2. Create free **Neon** Postgres project → copy `DATABASE_URL` (`postgresql://...?sslmode=require`).
-3. Add `DATABASE_URL` (and optional `ALERT_WEBHOOK_URL=https://ntfy.sh/<topic>`) to **GitHub Actions Secrets** → run **Daily Rainfall Ingestion** once manually.
-4. Create **Render** Free Blueprint from repo (`render.yaml`) → set `DATABASE_URL` & `CORS_ORIGINS`.
-5. Import **Vercel** Hobby project (root `frontend/`) → set `VITE_API_URL=<render-url>`.
-6. (Optional locally) Start Docker Desktop if you want to verify `docker compose up --build`.
+- [x] **Stage 7: Live deployment & verification**
+  - Linked Neon project `small-term-04911652` (`neon.ts` + `.gitignore`).
+  - Bulk upsert speedup (`81878af`): `seed --skip-if-seeded` dropped from **8m 12s → 8s**; scheduled GitHub Actions `Daily Rainfall Ingestion` #4 succeeded automatically (`2026-12-25`, 3 min).
+  - CI (`81878af`): both `backend` (`ruff` + `pytest`) and `frontend` (`tsc`/`vite build` + Playwright desktop & Pixel 7) passing.
+  - Render API `/api/health` verified: `"status": "ok"`, `"db_dialect": "postgresql"`, `"zones_count": 737`, `"stale": false`.
+  - Vercel frontend connected via `VITE_API_URL` (`Config`), `CORS_ORIGINS` set, `ADMIN_INGEST_KEY` guarding `/api/alerts/test` (`HTTP 401` without key).
+
+## Optional Follow-Ups
+1. Start Docker Desktop locally if you want to verify `docker compose up --build`.
+2. Upgrade Node.js to `22.20.0+` if you want to run `neon skills -y --global --agent antigravity`.
+3. Add `ALERT_WEBHOOK_URL` (`https://ntfy.sh/<topic>`) on Render + GitHub Secrets for live phone push alerts.
+4. Open the Vercel URL 2 minutes before an interview so Render Free is warm.
