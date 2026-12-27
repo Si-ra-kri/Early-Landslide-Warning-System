@@ -106,7 +106,7 @@ def main() -> None:
     zone_counts.to_csv(OUT / "zone_event_counts.csv", index=False)
 
     # No dated events means rainfall values, controls, and thresholds must stay
-    # empty—not be estimated from climatology or post-event rainfall.
+    # empty-not be estimated from climatology or post-event rainfall.
     rainfall_cols = ["event_id", "zone_id", "temporal_usability", "R6", "R24", "R72", "R7", "R14", "R30", "status"]
     pd.DataFrame(columns=rainfall_cols).to_csv(OUT / "zone_rainfall_events.csv", index=False)
     pd.DataFrame(columns=["zone_id", "sample_date", "status", "reason"]).to_csv(
@@ -141,7 +141,7 @@ def main() -> None:
     }
     (OUT / "inventory_audit.json").write_text(json.dumps(audit, indent=2), encoding="utf-8")
 
-    report = f"""# Phase 2 report — historical rainfall-trigger analysis readiness
+    report = f"""# Phase 2 report - historical rainfall-trigger analysis readiness
 
 ## Inventory audit
 

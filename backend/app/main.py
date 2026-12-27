@@ -79,7 +79,7 @@ def root() -> dict[str, str]:
         "version": __version__,
         "docs": "/docs",
         "health": "/api/health",
-        "disclaimer": "Research prototype — not an official warning service.",
+        "disclaimer": "Research prototype - not an official warning service.",
     }
 
 

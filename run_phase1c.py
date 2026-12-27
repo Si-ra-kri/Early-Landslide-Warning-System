@@ -1,5 +1,5 @@
 """
-Phase 1C — meaningful zone consolidation: sensitivity analysis + final select.
+Phase 1C - meaningful zone consolidation: sensitivity analysis + final select.
 
 Usage:
     python run_phase1c.py [--thresholds 2.2,2.6,3.0,3.4,3.8,4.2]
@@ -19,7 +19,7 @@ Stages:
      pass every check), preferring fewest zones that preserve homogeneity.
   5. Write final_* outputs under outputs/zoning/ (baseline untouched).
 
-The final zone count is EMERGENT from the similarity structure — it is not a
+The final zone count is EMERGENT from the similarity structure - it is not a
 hard-coded target.
 """
 from __future__ import annotations
@@ -107,13 +107,13 @@ def adapt_thresholds(base: list[float], dist: np.ndarray) -> list[float]:
     ~40–50 cells, so the scale of adjacent-zone Ward costs is far above the
     level-2 cell thresholds.  The provided defaults (2.2–4.2) are therefore
     kept as the low-permissiveness tail, and the grid is extended upward to
-    span the observed p30–p95 percentiles of adjacent-zone Ward distances —
+    span the observed p30–p95 percentiles of adjacent-zone Ward distances -
     the range where consolidation actually happens.  The reasoning and the
     used threshold list are documented in the report.
     """
     out = sorted({float(x) for x in base if x > 0})
     if len(dist) == 0:
-        log.info("no adjacent baseline-zone pairs — thresholds left at %s", out)
+        log.info("no adjacent baseline-zone pairs - thresholds left at %s", out)
         return out
     pcts = [np.percentile(dist, q) for q in (30, 50, 75, 90, 95)]
     p30, p95 = pcts[0], pcts[-1]
@@ -171,7 +171,7 @@ def _elbow_choice(rows: list[dict]) -> dict:
 def _load_events(grid: Grid1km) -> np.ndarray:
     """GSI inventory points → grid cell positions (-1 if outside the grid)."""
     if not GSI_PATH.exists():
-        log.warning("GSI inventory not found at %s — event coverage skipped", GSI_PATH)
+        log.warning("GSI inventory not found at %s - event coverage skipped", GSI_PATH)
         return np.array([], dtype=np.int64)
     df = pd.read_parquet(GSI_PATH)
     df = df[df["STATE"].str.contains("Arunachal", na=False)]
@@ -378,21 +378,21 @@ def write_report(report, zones_gdf, baseline, cons_final, sens, chosen) -> Path:
     n_pass = int(sens["validation_pass"].sum())
     best = chosen
     lines = [
-        f"# Final zoning report — {STATE_OF_INTEREST} (Phase 1C)",
+        f"# Final zoning report - {STATE_OF_INTEREST} (Phase 1C)",
         "",
         f"Generated {report.get('timestamp')} · automated validation: "
         f"**{'PASS' if report['validation_pass'] else 'FAIL'}**",
         "",
         "## Why a consolidation step",
         f"- Phase 1B produced **{len(baseline['zones'])} zones** at level-2 Ward "
-        f"threshold {SIMILARITY_THRESHOLD} / min-area {MIN_ZONE_AREA_KM2} km² — "
+        f"threshold {SIMILARITY_THRESHOLD} / min-area {MIN_ZONE_AREA_KM2} km² - "
         "technically valid, but too fragmented for per-zone rainfall-trigger analysis.",
         "- Phase 1C merges **ADJACENT** baseline zones hierarchically (Ward cost in the "
         "same weighted-standardised feature space); disconnected zones are never merged. "
         "Merged-zone means are recomputed from the true cell population on every merge.",
         "",
         "## Sensitivity analysis",
-        f"- `zoning_sensitivity.csv` — {len(sens)} configurations "
+        f"- `zoning_sensitivity.csv` - {len(sens)} configurations "
         f"({n_pass} passed every check). Candidate thresholds were adapted to the "
         "observed adjacent-zone Ward-distance distribution (p30–p95) rather than chosen "
         "arbitrarily; used thresholds: " + ", ".join(f"{t:.2f}" for t in
@@ -401,7 +401,7 @@ def write_report(report, zones_gdf, baseline, cons_final, sens, chosen) -> Path:
         "below-min zones, fallback merges, disconnected zones, unassigned cells, "
         "within-zone heterogeneity (full / rainfall / environmental), between-zone "
         "separation, and event coverage. Fallback (forced) merges are reported "
-        "separately — similarity-driven adjacent merging is the primary mechanism.",
+        "separately - similarity-driven adjacent merging is the primary mechanism.",
         "",
         "## Final selected configuration (evidence-based)",
         f"- Baseline zones: **{len(baseline['zones'])}** → final **{len(cons_final['zone_meta'])}**.",
@@ -411,7 +411,7 @@ def write_report(report, zones_gdf, baseline, cons_final, sens, chosen) -> Path:
         f"- Similarity merges: {cons_final['n_similarity']} · fallback merges: "
         f"{cons_final['n_fallback']}.",
         f"- Selection rule: {report['parameters']['consolidation']['selection_rule']}. "
-        "The chosen count **emerges from the similarity structure** — it is not a "
+        "The chosen count **emerges from the similarity structure** - it is not a "
         "hard-coded target and is not claimed to be scientifically 'optimal'.",
         "",
         "## Final results",
@@ -423,7 +423,7 @@ def write_report(report, zones_gdf, baseline, cons_final, sens, chosen) -> Path:
         f"- Homogeneity (weighted space): full within-σ "
         f"{hom_all['within_std']:.3f} · rainfall {hom_rain['within_std']:.3f} · "
         f"environmental {hom_env['within_std']:.3f}; between-zone separation "
-        f"(pseudo-R²) {hom_all['between_ratio']:.3f} — see homogeneity block in "
+        f"(pseudo-R²) {hom_all['between_ratio']:.3f} - see homogeneity block in "
         "`final_zone_validation.json`.",
         "- Weights (renormalised): " + ", ".join(f"{k}={v:.2f}" for k, v in w.items())
         + "; feature groups: " + ", ".join(act) + ".",
@@ -449,7 +449,7 @@ def write_report(report, zones_gdf, baseline, cons_final, sens, chosen) -> Path:
         "```",
         "",
         "### Limitations / evidence",
-        "- The final count is evidence-based, not 'correct' — the full trade-off table "
+        "- The final count is evidence-based, not 'correct' - the full trade-off table "
         "is in `zoning_sensitivity.csv` and can be re-evaluated with other weights.",
         "- Fallback merges are secondary: a configuration needing thousands of forced "
         "merges is treated as inferior (none selected).",

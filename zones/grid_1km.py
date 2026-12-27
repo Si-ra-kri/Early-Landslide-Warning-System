@@ -105,7 +105,7 @@ class Grid1km:
         grid = grid.drop(columns=["geom_clipped"])
         grid = grid.set_geometry("geometry").set_crs(self.crs)
 
-        # WGS84 attachment attributes — centroid computed in the metric CRS,
+        # WGS84 attachment attributes - centroid computed in the metric CRS,
         # then transformed to lat/lon (avoids geographic-CRS centroid error).
         proj_centroids = grid.geometry.representative_point()
         wgs_centroids = gpd.GeoSeries(proj_centroids, crs=self.crs).to_crs("EPSG:4326")

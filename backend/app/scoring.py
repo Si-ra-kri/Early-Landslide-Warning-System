@@ -2,7 +2,7 @@
 
 Mirrors the original scenario_engine.py semantics so offline and API scores match.
 Scores are rainfall-severity categories relative to each zone's 2018-2022
-June-September NASA IMERG distribution — NOT calibrated landslide probabilities.
+June-September NASA IMERG distribution - NOT calibrated landslide probabilities.
 """
 
 from __future__ import annotations

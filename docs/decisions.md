@@ -7,7 +7,7 @@ Format: **What**, **Why**, **Rejected**.
 ### ADR-001: Keep the 737 Phase 1C zones from `scenario_zones.geojson`
 - **What:** Seed the database directly from `frontend/public/data/scenario_zones.geojson` instead of re-running Phase 1B/1C clustering.
 - **Why:** The 737 zones already pass connectivity/assignment validation (0 missing props, 100% coverage). Re-running requires 6+ GB of cached rasters (`cache/`).
-- **Rejected:** Rebuilding zones in Docker/CI — too slow, fragile, and adds zero user value for this deployment.
+- **Rejected:** Rebuilding zones in Docker/CI - too slow, fragile, and adds zero user value for this deployment.
 
 ### ADR-002: Neon PostgreSQL + PostGIS instead of Render Postgres or SQLite
 - **What:** Use Neon free tier with `postgis` extension for production DB; allow SQLite via SQLAlchemy in unit tests and Docker-free local dev (`DATABASE_URL=sqlite:///...`).
@@ -50,6 +50,6 @@ Format: **What**, **Why**, **Rejected**.
 - **Rejected:** Paid SMS/email services (Twilio, SendGrid).
 
 ### ADR-010: Spatial cross-validation (`GroupKFold`) for susceptibility modeling
-- **What:** In Stage 5, train a scikit-learn susceptibility model on real zone features (DEM, LULC, soil, geology — **excluding** rainfall so susceptibility stays static/terrain-based) against `atlas_arunachal.csv` landslide presence, evaluated with **spatial block `GroupKFold`** CV (never random K-fold) and honest class-balance reporting + calibration check (Brier score / reliability curve).
+- **What:** In Stage 5, train a scikit-learn susceptibility model on real zone features (DEM, LULC, soil, geology - **excluding** rainfall so susceptibility stays static/terrain-based) against `atlas_arunachal.csv` landslide presence, evaluated with **spatial block `GroupKFold`** CV (never random K-fold) and honest class-balance reporting + calibration check (Brier score / reliability curve).
 - **Why:** Random K-fold leaks spatially autocorrelated neighbors across train/test and exaggerates AUC. Excluding rainfall keeps static susceptibility cleanly separated from dynamic rainfall triggers.
-- **Rejected:** Deep learning (TabNet/PyTorch — overkill for 737 zones and hard to calibrate/explain); claiming uncalibrated model scores are "landslide probabilities."
+- **Rejected:** Deep learning (TabNet/PyTorch - overkill for 737 zones and hard to calibrate/explain); claiming uncalibrated model scores are "landslide probabilities."

@@ -1,6 +1,6 @@
-# Render Blueprint — Free FastAPI web service backed by Neon PostgreSQL/PostGIS.
+# Render Blueprint - Free FastAPI web service backed by Neon PostgreSQL/PostGIS.
 # Set DATABASE_URL, CORS_ORIGINS, ADMIN_INGEST_KEY (and optional ALERT_WEBHOOK_URL)
-# in the Render dashboard — never commit secret values here.
+# in the Render dashboard - never commit secret values here.
 
 services:
   - type: web

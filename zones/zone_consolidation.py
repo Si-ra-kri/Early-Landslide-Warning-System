@@ -1,4 +1,4 @@
-"""Phase 1C — meaningful zone consolidation (second-stage adjacent-zone merging).
+"""Phase 1C - meaningful zone consolidation (second-stage adjacent-zone merging).
 
 Two-stage design
 ----------------
@@ -14,13 +14,13 @@ Two-stage design
        The zone adjacency graph is contracted from the 1 km lattice:
        two zones are adjacent iff any two of their cells are lattice
        neighbours.
-    2. Similarity merging — repeatedly merge the *adjacent* zone pair with the
+    2. Similarity merging - repeatedly merge the *adjacent* zone pair with the
        smallest Ward cost
            ΔW(a,b) = (n_a·n_b)/(n_a+n_b) · ‖m̄_a − m̄_b‖²
        while ΔW ≤ threshold (and combined area ≤ cap when supplied).
-       Merges are adjacency-constrained only — two disconnected zones are
+       Merges are adjacency-constrained only - two disconnected zones are
        never merged no matter how similar they look.
-    3. Fallback merging — zones that remain below the minimum area are
+    3. Fallback merging - zones that remain below the minimum area are
        absorbed into their closest adjacent zone (smallest Ward cost) and
        recorded separately as *fallback* merges; they are not the primary
        consolidation mechanism.

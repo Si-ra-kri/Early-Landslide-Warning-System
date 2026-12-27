@@ -149,7 +149,7 @@ class ZoneClusterer:
                 break
             if max_area_km2 is not None and \
                     self.z_area[e.a] + self.z_area[e.b] > max_area_km2:
-                continue                    # oversize pair — never eligible again
+                continue                    # oversize pair - never eligible again
             surv = self._merge(e.a, e.b)
             merges += 1
             for c in self.adj[surv]:

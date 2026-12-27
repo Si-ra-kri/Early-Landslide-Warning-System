@@ -5,7 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import './styles.css';
 
 /* ---------------------------------------------------------------------------
-   NER-LAMP — scenario-based warning demonstration (Arunachal Pradesh, SIH 2026)
+   NER-LAMP - scenario-based warning demonstration (Arunachal Pradesh, SIH 2026)
    Offline demo: previous states/changes are recomputed against the static
    scenario data bundle served from /data. No external tile service is used.
 --------------------------------------------------------------------------- */
@@ -160,7 +160,7 @@ function Timeline({ meta, active, onStep, disabled }) {
   const playing = false;
   return (
     <div className="timeline">
-      <p className="timeline-title">Scenario timeline — {meta.timeline ? meta.timeline.name : ''}</p>
+      <p className="timeline-title">Scenario timeline - {meta.timeline ? meta.timeline.name : ''}</p>
       <div className="timeline-steps">
         {steps.map((s, i) => (
           <button key={i} className={active === i ? 'active' : ''} onClick={() => onStep(i)}>
@@ -179,7 +179,7 @@ function SaturationHint({ results, counts, affected }) {
   const minP95 = Math.min(...results.map((r) => r.p.r24_p95));
   return (
     <div className="hint">
-      <b>Everything is HIGH — that is the correct answer here.</b> This rainfall exceeds
+      <b>Everything is HIGH - that is the correct answer here.</b> This rainfall exceeds
       the {Math.round(minP95)}–{Math.round(maxP95)} mm range that covers the historical
       <b> 95th percentile of every zone</b> (2018–2022). So the whole state escalates by design.
       Try <b>10–40 mm</b> to see the spread between more- and less-exposed zones.
@@ -214,11 +214,11 @@ function ZoneTable({ rows, meta, selected, onSelect }) {
             <tr key={r.id} className={selected === r.id ? 'sel' : ''} onClick={() => onSelect(r.id)}>
               <td><b>{r.id}</b></td>
               <td>{Number(r.p.area_km2).toFixed(0)}</td>
-              <td>{r.r24mm != null ? r.r24mm.toFixed(1) : '—'}</td>
+              <td>{r.r24mm != null ? r.r24mm.toFixed(1) : '-'}</td>
               <td>{Number(r.p.r24_p75).toFixed(1)}</td>
               <td>{Number(r.p.r24_p90).toFixed(1)}</td>
               <td>{Number(r.p.r24_p95).toFixed(1)}</td>
-              <td>{r.pctl != null ? `${r.pctl.toFixed(1)} pc` : '—'}</td>
+              <td>{r.pctl != null ? `${r.pctl.toFixed(1)} pc` : '-'}</td>
               <td><span className="chip" style={{ background: priorityColor(meta, r.sev) }}>{r.sev}</span></td>
               <td>{r.p.susc_class}<em className="tiny">({Number(r.p.susc_score).toFixed(2)})</em></td>
               <td><span className="chip" style={{ background: priorityColor(meta, r.prio) }}>{r.prio}</span></td>
@@ -233,15 +233,15 @@ function ZoneTable({ rows, meta, selected, onSelect }) {
 function ZoneDetail({ row, meta }) {
   if (!row) return <div className="zone-detail empty">Select a zone on the map or in the table.</div>;
   const p = row.p;
-  const label = (v, unit) => v != null ? `${Number(v).toFixed(1)} ${unit}` : '—';
+  const label = (v, unit) => v != null ? `${Number(v).toFixed(1)} ${unit}` : '-';
   return (
     <div className="zone-detail">
-      <p className="eyebrow">ZONE DETAIL — SCENARIO-BASED DEMONSTRATION</p>
+      <p className="eyebrow">ZONE DETAIL - SCENARIO-BASED DEMONSTRATION</p>
       <h3>{row.id}</h3>
       <div className="zgrip">
         <div><span>Hypothetical R24</span><b>{label(row.r24mm, 'mm')}</b></div>
         <div><span>Historical P75 / P90 / P95</span><b>{label(p.r24_p75, '')} / {label(p.r24_p90, '')} / {label(p.r24_p95, '')} mm</b></div>
-        <div><span>Position in zone history</span><b>{row.pctl != null ? `${row.pctl.toFixed(1)}th pct` : '—'}</b></div>
+        <div><span>Position in zone history</span><b>{row.pctl != null ? `${row.pctl.toFixed(1)}th pct` : '-'}</b></div>
         <div><span>Rainfall severity</span><b style={{ color: priorityColor(meta, row.sev) }}>{row.sev}</b></div>
         <div><span>Baseline susceptibility</span><b>{p.susc_class} ({Number(p.susc_score).toFixed(2)})</b></div>
         <div><span>Final demo warning level</span><b style={{ color: priorityColor(meta, row.prio) }}>{row.prio}</b></div>
@@ -251,7 +251,7 @@ function ZoneDetail({ row, meta }) {
         mean TRI {Number(p.dem_tri).toFixed(0)} · dominant geology {p.geology_class}
         · mean daily rain {Number(p.rain_mean).toFixed(1)} mm · CV {Number(p.rain_cv).toFixed(2)}
       </p>
-      <p className="banner-inline">SCENARIO-BASED DEMONSTRATION — NOT A VALIDATED TRIGGER</p>
+      <p className="banner-inline">SCENARIO-BASED DEMONSTRATION - NOT A VALIDATED TRIGGER</p>
     </div>
   );
 }
@@ -438,7 +438,7 @@ function App() {
             <p className="eyebrow">PHASE 2C · INTERACTIVE RAINFALL SCENARIO ENGINE</p>
             <h2>What zones would escalate in <em>{scenarioLabel()}</em>?</h2>
             <p className="lede">Enter rainfall amounts or pick a preset. Every zone is scored against its own historical IMERG
-              distribution and terrain susceptibility, producing a <b>demonstration</b> priority — not a forecast.</p>
+              distribution and terrain susceptibility, producing a <b>demonstration</b> priority - not a forecast.</p>
           </header>
 
           <ScenarioControls meta={meta} preset={preset} setPreset={setPreset}
@@ -481,7 +481,7 @@ function App() {
           <Timeline meta={meta} active={timelineStep} onStep={stepTimeline} disabled={!meta} />
 
           <div className="panel-note">
-            <b>SCENARIO-BASED DEMONSTRATION</b> — severity levels are rainfall-regime categories, NOT validated trigger
+            <b>SCENARIO-BASED DEMONSTRATION</b> - severity levels are rainfall-regime categories, NOT validated trigger
             thresholds and NOT landslide probabilities. The timeline is a simulation, not a historical reconstruction.
           </div>
         </section>
@@ -526,7 +526,7 @@ function App() {
               <h2>Evidence-constrained demonstration, not prediction.</h2>
               <p>A 1 km state grid combines terrain, historical IMERG rainfall, land cover, soil and geology. The final zone
                 layer is validated (contiguous, complete, above minimum area). The scenario engine then reports, per zone, where
-                a rainfall amount sits in that zone's history — and turns it into a demonstration warning level.</p>
+                a rainfall amount sits in that zone's history - and turns it into a demonstration warning level.</p>
             </div>
             <div className="flow">
               <span>82,519 cells</span><i>→</i><span>1,885 baseline zones</span><i>→</i>

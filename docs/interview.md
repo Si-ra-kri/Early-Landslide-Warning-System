@@ -1,10 +1,10 @@
-# Interview Prep — 3-Minute Demo & Plain-English Q&A
+# Interview Prep - 3-Minute Demo & Plain-English Q&A
 
 ## 3-Minute Demo Script
 
 **[0:00–0:30] Context & honesty upfront**
 - *"I built an end-to-end early landslide warning **research prototype** for Arunachal Pradesh covering 737 contiguous environmental zones."*
-- Point immediately to the top banner: *"First thing a user sees: this is a research prototype, not an official warning service — and because it's outside June–September, the app flags that our historical monsoon baselines may not apply."*
+- Point immediately to the top banner: *"First thing a user sees: this is a research prototype, not an official warning service - and because it's outside June–September, the app flags that our historical monsoon baselines may not apply."*
 
 **[0:30–1:15] Live stack & spatial lookup**
 - Show **Live Daily** mode: *"Every morning via GitHub Actions, a Python job fetches daily precipitation from Open-Meteo across a deduplicated 0.1° grid (~8 HTTP calls, ~5 seconds), scores all 737 zones against their own 2018–2022 NASA IMERG CDFs, and stores the result in Neon PostgreSQL with PostGIS."*
@@ -12,12 +12,12 @@
 
 **[1:15–2:00] Fixing a real modeling flaw (the hook!)**
 - Switch **Map Layer → Susceptibility** and toggle **Legacy Index → Spatial-CV RF**.
-- *"The original heuristic index rated 720 out of 737 zones LOW — its ROC-AUC was **0.44**, worse than a coin flip. I replaced it with a Random Forest on 26 static terrain/LULC/soil/geology features (excluding rainfall), evaluated with **5-fold spatial corridor cross-validation** so neighboring zones never leak. Out-of-fold ROC-AUC jumped to **0.726** (PR-AUC 0.387, Brier 0.138), and the bands are balanced (442 LOW / 184 MOD / 111 HIGH)."*
+- *"The original heuristic index rated 720 out of 737 zones LOW - its ROC-AUC was **0.44**, worse than a coin flip. I replaced it with a Random Forest on 26 static terrain/LULC/soil/geology features (excluding rainfall), evaluated with **5-fold spatial corridor cross-validation** so neighboring zones never leak. Out-of-fold ROC-AUC jumped to **0.726** (PR-AUC 0.387, Brier 0.138), and the bands are balanced (442 LOW / 184 MOD / 111 HIGH)."*
 
 **[2:00–2:30] Scientific honesty & reliability**
 - Click **Model & Data Honesty**:
-  1. *"I measured the source gap between historical NASA IMERG and Open-Meteo over 1,098 real monsoon zone-days — Open-Meteo runs **1.46× higher**, so I expose a bias-adjustment toggle instead of pretending they're identical."*
-  2. *"I audited the 30,842-row national GSI file — Arunachal only has **8 valid dates** in free text, so I deliberately did **not** invent empirical rainfall-trigger thresholds."*
+  1. *"I measured the source gap between historical NASA IMERG and Open-Meteo over 1,098 real monsoon zone-days - Open-Meteo runs **1.46× higher**, so I expose a bias-adjustment toggle instead of pretending they're identical."*
+  2. *"I audited the 30,842-row national GSI file - Arunachal only has **8 valid dates** in free text, so I deliberately did **not** invent empirical rainfall-trigger thresholds."*
 - Click **Operations & Test Alert**: show the `ingestion_runs` ledger (including `fallback_used` retention on failure) and trigger **Send Test Alert**.
 
 **[2:30–3:00] Engineering trade-offs & wrap**
@@ -46,10 +46,10 @@
    Susceptibility is the *static* question ("which slopes are prone to fail?"). Rainfall is the *dynamic* trigger ("is today's weather unusual?"). Mixing them hides terrain risk in dry months and double-counts rainfall when combined in the priority matrix.
 
 3. **Why was the original susceptibility index ROC-AUC 0.44?**
-   It computed `clip((x - median) / (p90 - p10), 0, 1)` and cut off LOW at `0.60`. Half the zones clamped to 0, and even the 90th percentile landed near `0.50` — so 720 of 737 zones were labeled LOW!
+   It computed `clip((x - median) / (p90 - p10), 0, 1)` and cut off LOW at `0.60`. Half the zones clamped to 0, and even the 90th percentile landed near `0.50` - so 720 of 737 zones were labeled LOW!
 
 4. **Why didn't you fit rainfall-trigger thresholds from the landslide data?**
-   I wrote a reproducible audit (`ml/dated_events_audit.py`) across GSI's free-text fields. Filtering out geological dip/strike notations like `0/10/270`, Arunachal only has **8 distinct valid calendar dates** across 15 slides — and only 2 of those fall inside our 2018–2022 IMERG archive. Fitting 737 zone thresholds from 8 dates would be overfitting/fabrication.
+   I wrote a reproducible audit (`ml/dated_events_audit.py`) across GSI's free-text fields. Filtering out geological dip/strike notations like `0/10/270`, Arunachal only has **8 distinct valid calendar dates** across 15 slides - and only 2 of those fall inside our 2018–2022 IMERG archive. Fitting 737 zone thresholds from 8 dates would be overfitting/fabrication.
 
 5. **How did you handle mixing NASA IMERG history with Open-Meteo live rainfall?**
    I fetched Open-Meteo's ERA5 reanalysis archive for the exact same 1,098 June–September 2022 zone-days as our cached IMERG files (`ml/bias_check.py`). Open-Meteo averaged **16.19 mm/day vs IMERG's 11.09 mm/day (1.46× ratio, r=0.36)**. I disclose that gap prominently in the API and UI and provide a one-click bias-factor toggle (`÷ 1.46`).
@@ -61,10 +61,10 @@
    I simplify polygons with topology-preserving Shapely simplification (`0.002°`, ~220 m) and round coordinates to 4 decimals, cutting GeoJSON from `1.21 MB → 309 KB` gzipped (**74% smaller**). The API also adds `ETag` / `304 Not Modified` caching and `GZipMiddleware`. Exact full geometries stay in PostGIS for `ST_Contains`.
 
 8. **What happens when the Render free server is asleep?**
-   Render Free spins down after 15 min idle and wakes in ~30–60s. The frontend waits ~2.2s, then shows a clear wake-up status message with exponential retries — and offers an explicit button to load the bundled offline snapshot labeled **SIMULATED**.
+   Render Free spins down after 15 min idle and wakes in ~30–60s. The frontend waits ~2.2s, then shows a clear wake-up status message with exponential retries - and offers an explicit button to load the bundled offline snapshot labeled **SIMULATED**.
 
 9. **Can your Random Forest score be called "landslide probability"?**
-   No — even though out-of-fold calibration bins align reasonably (Brier `0.138`), the underlying Atlas inventory has strong **road-corridor reporting bias**: landslides near highways are logged far more often than remote alpine valleys. So I frame it strictly as a *relative susceptibility rank*.
+   No - even though out-of-fold calibration bins align reasonably (Brier `0.138`), the underlying Atlas inventory has strong **road-corridor reporting bias**: landslides near highways are logged far more often than remote alpine valleys. So I frame it strictly as a *relative susceptibility rank*.
 
 10. **What would you build next with more time and official data?**
     (1) Obtain verified dated landslide logs (e.g., Bhu-Sanket / NDMA) to fit regional Intensity–Duration trigger thresholds; (2) add district-level quantile-mapped bias correction between Open-Meteo and IMERG; (3) incorporate road-distance features or target-group background sampling to reduce reporting bias.

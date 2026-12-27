@@ -124,7 +124,7 @@ def main() -> None:
     t = _step("map", t)
 
     report_path = write_report(report, zones_gdf, cluster, grid, grid_cells)
-    log.info("ZONING PIPELINE DONE in %.1f s — see %s", time.time() - t0, report_path)
+    log.info("ZONING PIPELINE DONE in %.1f s - see %s", time.time() - t0, report_path)
 
 
 def write_coverage_report(res: dict, grid: Grid1km) -> Path:
@@ -197,7 +197,7 @@ def write_report(report: dict, zones_gdf: gpd.GeoDataFrame, cluster: dict,
         "zone_map.html": "interactive map",
     }
     lines = [
-        f"# Zoning report — {report['parameters']['state']}",
+        f"# Zoning report - {report['parameters']['state']}",
         "",
         f"Generated {report.get('timestamp')}  ·  automated validation: "
         f"**{'PASS' if report['validation_pass'] else 'FAIL'}**",
@@ -214,31 +214,31 @@ def write_report(report: dict, zones_gdf: gpd.GeoDataFrame, cluster: dict,
         + ", ".join(f"{k}={v:.2f}" for k, v in w.items()),
         f"- Rainfall source: IMERG-Daily (GPM_3IMERGDF, V07B), {report['n_days_rain']} monsoon days",
         f"- Rainfall vs grid resolution: IMERG cells ~{s['rain_source_resolution_km']} km "
-        f"({s['cells_per_imerg_pixel_approx']}) — all 1 km cells inside one IMERG pixel share a "
+        f"({s['cells_per_imerg_pixel_approx']}) - all 1 km cells inside one IMERG pixel share a "
         "rainfall signature and zone together (by design).",
         f"- Clustering: connectivity-constrained agglomerative, Ward cost on weighted z-scores, "
         f"threshold {report['parameters']['similarity_threshold']}; tiny-zone cleanup ≥ "
         f"{report['parameters']['min_zone_area_km2']} km² (cap {report['parameters']['max_zone_area_km2']} km²)",
         "",
         "## Data sources & aggregation",
-        "- **Terrain — NASADEM** native ~30 m: elevation mean, slope, TRI, aspect components "
+        "- **Terrain - NASADEM** native ~30 m: elevation mean, slope, TRI, aspect components "
         "aggregated to the 1 km lattice (no per-cell interpolation of the DEM).",
-        "- **Rainfall — IMERG-Daily (GPM_3IMERGDF V07B)** native ~10 km: nearest-cell mapping; "
+        "- **Rainfall - IMERG-Daily (GPM_3IMERGDF V07B)** native ~10 km: nearest-cell mapping; "
         "100% of cells receive a pixel value. See the resolution note above.",
-        (f"- **LULC — ESA WorldCover v200 (2021)** (10 m): 7 land-cover class "
+        (f"- **LULC - ESA WorldCover v200 (2021)** (10 m): 7 land-cover class "
          f"fractions computed from NATIVE pixels inside each 1 km cell (forest, shrub, grass, "
          "cropland, bare, built-up, water); no resampling of the product."
          if "lulc" in active else
-         "- LULC — ESA WorldCover v200 (2021, 10 m): **not used** "
+         "- LULC - ESA WorldCover v200 (2021, 10 m): **not used** "
          "(source raster not prepared)."),
-        (f"- **Soil — SoilGrids 2.0** (250 m): clay, sand, silt, bulk density, SOC, pH "
+        (f"- **Soil - SoilGrids 2.0** (250 m): clay, sand, silt, bulk density, SOC, pH "
          f"depth-averaged over 0–30 cm ({', '.join(SOIL_DEPTHS)}) from NATIVE 250 m pixels, "
          "mean per 1 km cell; no interpolation." if "soil" in active else
-         "- Soil — SoilGrids 2.0 (250 m): **not used** (raster not prepared)."),
-        (f"- **Geology — GLiM v1.0** (global compilation, 0.5° ≈ 50 km, DOI 10.1594/PANGAEA.788537; "
-         "Hartmann & Moosdorf 2012 — NOT a detailed GSI map): categorical lithology sampled at "
+         "- Soil - SoilGrids 2.0 (250 m): **not used** (raster not prepared)."),
+        (f"- **Geology - GLiM v1.0** (global compilation, 0.5° ≈ 50 km, DOI 10.1594/PANGAEA.788537; "
+         "Hartmann & Moosdorf 2012 - NOT a detailed GSI map): categorical lithology sampled at "
          "each 1 km centroid and one-hot encoded." if "geology" in active else
-         "- Geology — GLiM v1.0 (0.5°): **not used** (raster not prepared)."),
+         "- Geology - GLiM v1.0 (0.5°): **not used** (raster not prepared)."),
         f"- Per-feature/group missing % and group variance contribution: "
         "`feature_coverage_report.json`.",
         "",
@@ -247,7 +247,7 @@ def write_report(report: dict, zones_gdf: gpd.GeoDataFrame, cluster: dict,
         f"tiny force-merges {report['merge_stats']['tiny_force_merges']})",
         f"- Zone area: min {s['zone_area_min_km2']} km² · median {s['zone_area_median_km2']} km² · "
         f"max {s['zone_area_max_km2']} km²",
-        f"- Zone area distribution (km² — p10/p25/p50/p75/p90): "
+        f"- Zone area distribution (km² - p10/p25/p50/p75/p90): "
         + " / ".join(f"{a:.1f}" for a in area_pct),
         f"- Cells assigned: {s['n_cells']}/{s['n_cells']} (100%)",
         f"- Disconnected zones: {report['checks']['n_disconnected_zones']} · "
@@ -262,7 +262,7 @@ def write_report(report: dict, zones_gdf: gpd.GeoDataFrame, cluster: dict,
     for fn, desc in paths.items():
         p = ZONE_OUT_DIR / fn
         state = (f"**exists** ({p.stat().st_size:,} B)" if p.exists() and p.stat().st_size else "**(missing)**")
-        lines.append(f"- `{fn}` — {desc} — {state}")
+        lines.append(f"- `{fn}` - {desc} - {state}")
     lines += [
         "",
         "## How to run",
@@ -281,10 +281,10 @@ def write_report(report: dict, zones_gdf: gpd.GeoDataFrame, cluster: dict,
         "model; no landslide inventory participates in the clustering.",
         "- IMERG (~10 km) is coarser than the 1 km grid ⇒ rainfall features are blocky by "
         "design; terrain uses NASADEM ~30 m aggregated to 1 km.",
-        "- GLiM is a **global** ~50 km compilation — the geology group is indicative only; "
+        "- GLiM is a **global** ~50 km compilation - the geology group is indicative only; "
         "it is not a substitute for a detailed Geotechnical/Survey of India lithology map.",
         "- LULC/soil features are native-resolution aggregations (10 m / 250 m) into the "
-        "existing 1 km cells — the cell grid and resolution are unchanged.",
+        "existing 1 km cells - the cell grid and resolution are unchanged.",
         "- Percentile climatology uses train+val monsoon years (2018–2022, configurable via "
         "`TRAIN_YEARS`/`VAL_YEAR`); 2023 held out.",
         "- Zone count / sizes are sensitive to `SIMILARITY_THRESHOLD` (larger → fewer, bigger zones).",

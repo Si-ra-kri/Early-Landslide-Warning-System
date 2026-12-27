@@ -1,4 +1,4 @@
-# Project Progress — Arunachal Pradesh Early Landslide Warning Prototype
+# Project Progress - Arunachal Pradesh Early Landslide Warning Prototype
 
 > Read this file first on any session restart. Updated after every working step.
 

@@ -243,11 +243,11 @@ export default function App() {
     setAlertNotice(null);
     try {
       const ev = await api.sendTestAlert(
-        'Test Alert — Arunachal Prototype',
+        'Test Alert - Arunachal Prototype',
         'Manual test alert triggered from the web dashboard (research prototype, NOT official).',
         apiKeyInput.trim() || undefined,
       );
-      setAlertNotice(`Recorded test alert #${ev.id} — channel: ${ev.channel}, status: ${ev.status}`);
+      setAlertNotice(`Recorded test alert #${ev.id} - channel: ${ev.channel}, status: ${ev.status}`);
       const refreshed = await api.getAlerts();
       setAlerts(refreshed);
     } catch (err) {
@@ -269,7 +269,7 @@ export default function App() {
           </div>
           <p className="banner-sub">
             Not an official warning service. Scores are rainfall-percentile bands combined with
-            relative susceptibility — not guaranteed landslide probabilities.
+            relative susceptibility - not guaranteed landslide probabilities.
           </p>
         </div>
       </header>
@@ -287,7 +287,7 @@ export default function App() {
           {offlineMode
             ? 'Offline static snapshot loaded (API unreachable). Scenario values are simulated.'
             : mode === 'scenario'
-              ? `Showing hypothetical ${preset === 'CUSTOM' ? `custom (R24=${customR24}mm, R72=${customR72}mm)` : preset} scenario — NOT live weather.`
+              ? `Showing hypothetical ${preset === 'CUSTOM' ? `custom (R24=${customR24}mm, R72=${customR72}mm)` : preset} scenario - NOT live weather.`
               : 'Latest database run is marked simulated.'}
         </div>
       )}
@@ -605,7 +605,7 @@ export default function App() {
                     <strong>
                       {selectedResult.r24_forecast_mm != null
                         ? `${selectedResult.r24_forecast_mm.toFixed(1)} mm`
-                        : '—'}
+                        : '-'}
                     </strong>
                   </div>
                 </div>
@@ -656,7 +656,7 @@ export default function App() {
                         <td>{meta.ml_metrics.baseline_comparison.name}</td>
                         <td>{meta.ml_metrics.baseline_comparison.roc_auc.toFixed(3)}</td>
                         <td>{meta.ml_metrics.baseline_comparison.pr_auc.toFixed(3)}</td>
-                        <td>—</td>
+                        <td>-</td>
                       </tr>
                       {meta.ml_metrics.models_spatial_cv.map((m) => (
                         <tr key={m.model}>
@@ -797,7 +797,7 @@ export default function App() {
                           {r.source}
                           {r.is_simulated ? ' (SIM)' : ''}
                         </td>
-                        <td>{r.observation_date ?? '—'}</td>
+                        <td>{r.observation_date ?? '-'}</td>
                         <td>
                           {r.zones_updated}/{r.zones_expected}
                         </td>

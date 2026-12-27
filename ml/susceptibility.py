@@ -19,7 +19,7 @@ reproducible, honestly evaluated spatial cross-validation model:
      calibration bins, top features, baseline comparison, and honest reporting-bias note.
    - `ml/artifacts/susceptibility_scores.json`: out-of-fold relative susceptibility
      scores for all 737 zones, banded into LOW (<p60), MODERATE (p60-p85), HIGH (>=p85).
-     Explicitly labeled as **relative susceptibility rank** — NOT a guaranteed
+     Explicitly labeled as **relative susceptibility rank** - NOT a guaranteed
      landslide probability (inventory has strong road/valley reporting bias).
 """
 

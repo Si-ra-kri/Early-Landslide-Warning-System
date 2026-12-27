@@ -322,7 +322,7 @@ def run_ingestion(
         if coverage < MIN_COVERAGE_RATIO:
             raise RuntimeError(
                 f"Incomplete rainfall coverage: {len(readings)}/{len(zones)} zones "
-                f"({coverage:.1%}) — keeping last-good status."
+                f"({coverage:.1%}) - keeping last-good status."
             )
 
         updated, counts, obs_date = _upsert_scores(

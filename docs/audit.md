@@ -1,4 +1,4 @@
-# Step 1 — Project Audit & Feasibility (< 1 page)
+# Step 1 - Project Audit & Feasibility (< 1 page)
 
 **Date:** 2026-12-25 · **Repo:** `Early-Landslide-Warning-System` (`main` @ `93be295`)
 
@@ -17,17 +17,17 @@
 | Local tools | Ready | Python 3.10.10, Node 22.19.0, npm 10.9.3, Git, Docker CLI (daemon stopped). `gh` CLI not installed. |
 
 ## Key bugs & data gaps found
-1. **Susceptibility index skew:** `susc_class` is **720 LOW / 12 MODERATE / 5 HIGH** because `scenario_engine.py` computes `clip((x - p50)/(p90 - p10), 0, 1)`, pushing half the zones to 0 and capping p90 near 0.50 — below the `0.60` LOW cutoff.
+1. **Susceptibility index skew:** `susc_class` is **720 LOW / 12 MODERATE / 5 HIGH** because `scenario_engine.py` computes `clip((x - p50)/(p90 - p10), 0, 1)`, pushing half the zones to 0 and capping p90 near 0.50 - below the `0.60` LOW cutoff.
 2. **Season mismatch:** Historical CDFs cover **June–September (2018–2022)** only. Today (December) is outside monsoon; UI must flag this clearly.
 3. **Rainfall source mismatch:** Live daily rainfall cannot come from NASA IMERG Final in real time (months of latency, requires token). **Open-Meteo** (free, no key) is viable for daily recent + forecast rainfall, so we must document and measure the IMERG-vs-Open-Meteo bias.
-4. **Dated events:** Very few verified Arunachal dates exist in GSI free text — **too few for reliable zone-specific empirical rainfall thresholds**, though we will verify rigorously in Stage 5.
+4. **Dated events:** Very few verified Arunachal dates exist in GSI free text - **too few for reliable zone-specific empirical rainfall thresholds**, though we will verify rigorously in Stage 5.
 
 ## Free-tier feasibility (verified Dec 2026)
 - **Neon PostgreSQL + PostGIS:** Free forever, 1 GB storage, 100 CU-h/mo, scale-to-zero after 5 min, PostGIS built-in.
-- **Render Web Service:** Free, 750 instance h/mo, 512 MB RAM, ephemeral FS, spins down after 15 min idle (~1 min cold start). *Do not use Render Postgres free (expires in 30 days) — use Neon.*
+- **Render Web Service:** Free, 750 instance h/mo, 512 MB RAM, ephemeral FS, spins down after 15 min idle (~1 min cold start). *Do not use Render Postgres free (expires in 30 days) - use Neon.*
 - **Vercel Hobby:** Free, non-commercial personal use, 100 GB/mo bandwidth, 100 MB max file.
 - **GitHub Actions:** Free for public repos (2,000 min/mo for private).
 - **Open-Meteo API:** Free non-commercial (CC BY 4.0), no key, 10,000 calls/day (600/min, 5,000/hr).
 
-## Verdict: **FEASIBLE — proceed with thin vertical slice first**
+## Verdict: **FEASIBLE - proceed with thin vertical slice first**
 All core assets are real and reusable without rebuilding the 737 zones. We will keep existing scripts/data intact, build a clean `backend/` (FastAPI + PostGIS/SQLAlchemy), upgrade `frontend/` to TypeScript with mobile polish, wire daily Open-Meteo ingestion + CI + alert test, and add a real spatial-CV susceptibility model in Stage 5.

@@ -2,7 +2,7 @@
 Phase 1B environmental data preparation (beyond terrain + rainfall).
 
 Builds three additional feature sources for the 1 km zoning grid, each cached
-in its NATIVE resolution (no fake 1-km downscaling — aggregation into the
+in its NATIVE resolution (no fake 1-km downscaling - aggregation into the
 existing 1 km lattice happens later in zones/feature_aggregation.py):
 
   LULC   ESA WorldCover v200 (2021), 10 m discrete classification
@@ -96,7 +96,7 @@ def prepare_geology() -> Path:
     if not GEOLOGY_RASTER_PATH.exists():
         if not GLIM_ZIP.exists():
             raise FileNotFoundError(
-                f"{GLIM_ZIP} missing — download from PANGAEA DOI 10.1594/PANGAEA.788537 "
+                f"{GLIM_ZIP} missing - download from PANGAEA DOI 10.1594/PANGAEA.788537 "
                 "(https://hdl.handle.net/10013/epic.39939.d001) into cache/geology/")
         with zipfile.ZipFile(GLIM_ZIP) as z:
             z.extract("glim_wgs84_0point5deg.txt.asc", GLIM_ASC.parent)
@@ -239,7 +239,7 @@ def prepare_lulc() -> Path | None:
     """Clip the public ESA WorldCover v200 (2021) COG tiles to the state bbox.
 
     Each 3 deg tile is window-read as a Range request from S3 and written into
-    the native 10 m (WGS84) clip in `cache/lulc/` — the global rasters are
+    the native 10 m (WGS84) clip in `cache/lulc/` - the global rasters are
     never downloaded.  Tiles share one global 10 m pixel grid, so the clip is
     a straight mosaic (no resampling, no interpolation).
     """
@@ -287,7 +287,7 @@ def prepare_lulc() -> Path | None:
                  tile, c1 - c0, r1 - r0, col_world, row_world)
 
     if not parts:
-        raise RuntimeError("WorldCover clip failed — no tile overlapped the bbox")
+        raise RuntimeError("WorldCover clip failed - no tile overlapped the bbox")
 
     sheet_w = max((p[1] - anchor_col) + p[5] for p in parts)
     sheet_h = max((p[2] - anchor_row) + p[6] for p in parts)

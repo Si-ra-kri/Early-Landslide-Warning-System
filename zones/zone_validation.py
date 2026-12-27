@@ -2,10 +2,10 @@
 
 Checks the produced partitions for the properties the zoning system promises:
 
-  * completeness   — every valid 1 km cell is assigned to exactly one zone
-  * contiguity     — every zone is a single connected blob on the lattice
-  * size hygiene   — no zone below MIN_ZONE_AREA_KM2 remains
-  * reproducibility — the full parameter/input fingerprint is recorded so any
+  * completeness   - every valid 1 km cell is assigned to exactly one zone
+  * contiguity     - every zone is a single connected blob on the lattice
+  * size hygiene   - no zone below MIN_ZONE_AREA_KM2 remains
+  * reproducibility - the full parameter/input fingerprint is recorded so any
                       zone output can be traced back to its exact setup.
 
 Emits outputs/zoning/zone_validation.json and a zone_summary.csv.

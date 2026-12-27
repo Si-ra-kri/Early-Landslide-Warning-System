@@ -7,8 +7,8 @@ zoning clusterer:
     dem_elev_m        mean elevation (m)
     dem_slope_deg     slope from the 1 km-aggregated surface (deg)
     dem_tri           terrain ruggedness index (8-neighbour RMS relief)
-    dem_aspect_sin    sin(aspect)  — 0..1 east-facing tendency
-    dem_aspect_cos    cos(aspect)  — 0..1 north-facing tendency
+    dem_aspect_sin    sin(aspect)  - 0..1 east-facing tendency
+    dem_aspect_cos    cos(aspect)  - 0..1 north-facing tendency
 
   Rainfall (IMERG-Daily, native ~10 km -> nearest-cell assignment):
     rain_mean, rain_cv
@@ -453,7 +453,7 @@ def aggregate_cell_features(grid: gpd.GeoDataFrame, grid_obj) -> dict:
 
     Returns {"features": (N,K) raw feature DataFrame,
              "W": (N,K') float32 weighted z-scored matrix (similarity features
-                  only — coverage/context columns excluded),
+                  only - coverage/context columns excluded),
              "groups_active": [...], "weights_used": {...},
              "coverage": {per-feature missing %, group contributions},
              "n_days_rain": int}

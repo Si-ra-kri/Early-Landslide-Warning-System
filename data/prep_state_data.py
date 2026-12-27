@@ -234,7 +234,7 @@ def fetch_state_imerg(force: bool = False) -> int:
             continue
         if fetch_ap_imerg_day(date) is None:
             failures += 1
-    log.info(f"IMERG state fetch complete — {len(dates) - failures} days OK, {failures} failed")
+    log.info(f"IMERG state fetch complete - {len(dates) - failures} days OK, {failures} failed")
     return failures
 
 

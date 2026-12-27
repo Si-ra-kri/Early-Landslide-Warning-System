@@ -83,7 +83,7 @@ export const api = {
         ...rawMeta,
         disclaimer:
           rawMeta.disclaimer ||
-          'Research prototype — NOT an official warning service. Offline snapshot mode.',
+          'Research prototype - NOT an official warning service. Offline snapshot mode.',
         source_mismatch_note:
           rawMeta.source_mismatch_note ||
           'Offline snapshot uses NASA IMERG-Daily (2018–2022 Jun–Sep) percentiles only.',

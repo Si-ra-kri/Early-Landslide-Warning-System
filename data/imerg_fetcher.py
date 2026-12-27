@@ -1,5 +1,5 @@
 """
-IMERG OPeNDAP fetcher — uses DAILY product (GPM_3IMERGDF).
+IMERG OPeNDAP fetcher - uses DAILY product (GPM_3IMERGDF).
 
 WHY DAILY instead of HALF-HOURLY:
   Half-hourly (GPM_3IMERGHH) needs 48 requests/day → 35,136 total requests
@@ -8,12 +8,12 @@ WHY DAILY instead of HALF-HOURLY:
   Daily (GPM_3IMERGDF) needs 1 request/day → 732 total requests
   → ~15–25 minutes, ~23 MB total transfer, ~18 MB cached on disk.
 
-  The daily product is NASA's pre-aggregated 24-hour total — identical
+  The daily product is NASA's pre-aggregated 24-hour total - identical
   to what we would compute by summing the 48 half-hourly slots, with
   the same 0.1° spatial resolution and study bbox.
 
 Product:  GPM_3IMERGDF.07  (IMERG Final Run Daily, V07B)
-Variable: precipitation  (mm/day — already 24h total)
+Variable: precipitation  (mm/day - already 24h total)
 Auth:     Bearer token (EARTHDATA_TOKEN env var)
 Subset:   NE India 80×80 grid via OPeNDAP constraint expression
 Cache:    cache/imerg_daily/YYYYMMDD.npy  (float32, [80,80])
@@ -264,7 +264,7 @@ def fetch_date_range(
                 dtype=np.float32
             )
 
-    log.info(f"IMERG fetch complete — {len(results)} grids loaded")
+    log.info(f"IMERG fetch complete - {len(results)} grids loaded")
     return results
 
 
@@ -290,7 +290,7 @@ def load_cached_grids(start: datetime, end: datetime) -> dict[str, np.ndarray]:
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     test_date = datetime(2022, 7, 15)
-    log.info(f"Smoke test — fetching IMERG Daily for {test_date.date()} …")
+    log.info(f"Smoke test - fetching IMERG Daily for {test_date.date()} …")
     grid = fetch_daily_rainfall(test_date)
     log.info(
         f"  Shape: {grid.shape}  "

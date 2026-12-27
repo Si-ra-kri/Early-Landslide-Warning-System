@@ -89,7 +89,7 @@ class LatestStatusResponse(BaseModel):
 
 
 class AlertTestRequest(BaseModel):
-    title: str | None = Field(default="Test Alert — Arunachal Landslide Prototype", max_length=120)
+    title: str | None = Field(default="Test Alert - Arunachal Landslide Prototype", max_length=120)
     message: str | None = Field(default=None, max_length=600)
 
 

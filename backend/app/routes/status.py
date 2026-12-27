@@ -56,7 +56,7 @@ def get_meta() -> dict[str, Any]:
         "rain_years": base.get("rain_years", [2018, 2019, 2020, 2021, 2022]),
         "n_days": base.get("n_days", 610),
         "disclaimer": (
-            "Research prototype — NOT an official landslide warning service. "
+            "Research prototype - NOT an official landslide warning service. "
             "Rainfall levels measure position within each zone's 2018–2022 June–September "
             "NASA IMERG distribution and are NOT calibrated landslide probabilities."
         ),
@@ -139,7 +139,7 @@ def get_latest_status(db: Session = Depends(get_db)) -> LatestStatusResponse:
             "each zone's 2018–2022 Jun–Sep NASA IMERG distribution."
             if rows and not (last_good and last_good.is_simulated)
             else (
-                "SIMULATED scenario data — NOT real rainfall observations."
+                "SIMULATED scenario data - NOT real rainfall observations."
                 if last_good and last_good.is_simulated
                 else "No daily ingestion run has completed yet. Use Scenario mode to explore."
             )

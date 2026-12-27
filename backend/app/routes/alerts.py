@@ -106,7 +106,7 @@ def send_test_alert(
     event = dispatch_alert(
         db,
         kind="manual_test",
-        title=payload.title or "Test Alert — Arunachal Landslide Prototype",
+        title=payload.title or "Test Alert - Arunachal Landslide Prototype",
         message=msg,
         affected_zones=0,
         is_test=True,

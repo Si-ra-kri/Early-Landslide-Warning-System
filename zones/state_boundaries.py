@@ -11,7 +11,7 @@ GRID_LATS and GRID_LONS arrays from config.py:
   lon_idx 0  → 88.05°E (west edge)
   lon_idx 79 → 95.95°E (east edge)
 
-State boundaries are approximate — for the prototype these bbox-based
+State boundaries are approximate - for the prototype these bbox-based
 zones are sufficient. Phase 2 should use actual district shapefiles
 from Survey of India / Bhuvan for precise boundaries.
 """
@@ -38,14 +38,14 @@ STATE_BBOXES: dict[str, tuple[float, float, float, float]] = {
 # chosen so total zones ≈ 5–6 per state
 STATE_ZONE_GRID: dict[str, tuple[int, int]] = {
     # state: (n_lat_strips, n_lon_strips) → product = total zones
-    "Assam":              (2, 3),   # 6 zones — large elongated state E-W
+    "Assam":              (2, 3),   # 6 zones - large elongated state E-W
     "Meghalaya":          (2, 3),   # 6 zones
-    "Mizoram":            (3, 2),   # 6 zones — tall N-S state
+    "Mizoram":            (3, 2),   # 6 zones - tall N-S state
     "Manipur":            (2, 3),   # 6 zones
     "Nagaland":           (2, 3),   # 6 zones
-    "Arunachal Pradesh":  (2, 3),   # 6 zones — largest state
-    "Tripura":            (3, 2),   # 6 zones — tall state
-    "Sikkim":             (3, 2),   # 6 zones — small but mountainous
+    "Arunachal Pradesh":  (2, 3),   # 6 zones - largest state
+    "Tripura":            (3, 2),   # 6 zones - tall state
+    "Sikkim":             (3, 2),   # 6 zones - small but mountainous
 }
 
 # Semi-zone block size in grid cells (4×4 = 16 cells = 0.4°×0.4°)
@@ -73,7 +73,7 @@ log = logging.getLogger(__name__)
 # Well-known public India-state boundary sources (used only when the local
 # boundary cache is empty).  Each entry: (name-prop columns to try, URL).
 _STATE_GEOJSON_SOURCES = [
-    # https://github.com/geohacker/india — full-res state polygons
+    # https://github.com/geohacker/india - full-res state polygons
     ("https://raw.githubusercontent.com/geohacker/india/master/state/india_state.geojson",
      ("NAME_1", "ST_NM", "st_nm", "name", "STATE", "state")),
     # https://github.com/datta07/INDIAN-STATES-GEOJSON
@@ -116,7 +116,7 @@ def load_state_boundary(
     Order of precedence:
       1. local cache: <DATA_DIR>/state_boundaries/<state>.geojson
       2. public India-state GeoJSON sources (downloaded once, cached)
-      3. explicit FileNotFoundError — never an approximate bbox substitution.
+      3. explicit FileNotFoundError - never an approximate bbox substitution.
 
     Returns a single-row GeoDataFrame with columns [state, geometry] in
     EPSG:4326.
