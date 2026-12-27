@@ -1,5 +1,11 @@
 # Arunachal Pradesh Early Landslide Warning System — Research Prototype
 
+Live demo: https://early-landslide-warning-system.vercel.app
+
+Which parts of Arunachal Pradesh should be watched when it rains heavily? This app maps 737 zones, ranks how susceptible each is to landslides based on terrain and environment, and compares daily rainfall with that zone's monsoon history. It's a research prototype, not an official warning service.
+
+The first load may take up to a minute while the free server wakes up.
+
 An end-to-end, free-tier deployable research prototype for **Arunachal Pradesh, India** that combines:
 
 - **737 contiguous analysis zones** (derived from an 82,519-cell 1 km grid using terrain, rainfall, LULC, soil, and geology features)
