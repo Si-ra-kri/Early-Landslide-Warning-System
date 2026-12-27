@@ -1,127 +1,103 @@
-# Arunachal Pradesh Early Landslide Warning System — Research Prototype
+# Arunachal Pradesh Early Landslide Warning System (Research Prototype)
 
-Live demo: https://early-landslide-warning-system.vercel.app
+**Live demo:** https://early-landslide-warning-system.vercel.app
 
-Which parts of Arunachal Pradesh should be watched when it rains heavily? This app maps 737 zones, ranks how susceptible each is to landslides based on terrain and environment, and compares daily rainfall with that zone's monsoon history. It's a research prototype, not an official warning service.
+Which parts of Arunachal Pradesh should be watched when it rains heavily? This app maps 737 zones, ranks how susceptible each is to landslides based on terrain and environment, and compares daily rainfall with that zone’s monsoon history.
 
-The first load may take up to a minute while the free server wakes up.
+> **This is a research prototype, NOT an official warning service.** Susceptibility scores are relative rankings, not landslide probabilities.
 
-An end-to-end, free-tier deployable research prototype for **Arunachal Pradesh, India** that combines:
+*The first load may take up to a minute while the free server wakes up.*
 
-- **737 contiguous analysis zones** (derived from an 82,519-cell 1 km grid using terrain, rainfall, LULC, soil, and geology features)
-- **Historical rainfall baselines** from NASA GPM IMERG-Daily (June–September 2018–2022)
-- **Daily live rainfall ingestion** from Open-Meteo (free, no key, CC BY 4.0) with retries and last-good fallback
-- **Spatial cross-validation susceptibility model** (`RandomForestClassifier`, 5-fold longitudinal corridor `GroupKFold`, rainfall excluded)
+![Scenario simulation showing zone priority under very heavy rainfall](docs/screenshot.png)
 
-> **Important honesty notice:** This is a **research prototype**, **NOT an official warning service**. Rainfall severity bands measure where daily rainfall sits within each zone's 2018–2022 June–September IMERG distribution. Susceptibility scores are relative terrain rankings (influenced by road-corridor inventory bias), **not guaranteed landslide probabilities**.
+*Simulated rainfall scenario, not a live alert.*
 
----
+## Features
+- Interactive map of **737 analysis zones**, built from an 82,519-cell 1 km grid
+- **Daily rainfall ingestion** from Open-Meteo (CC BY 4.0), with retries and last-good fallback
+- Rainfall severity bands based on **NASA GPM IMERG** history (June–September, 2018–2022)
+- **Random Forest susceptibility ranking**, with rainfall excluded from the model
+- **Scenario simulation** for hypothetical rainfall levels
+- Location lookup, test alerts and an ingestion run log
+
+## Results
+ROC-AUC measures how well zones with reported landslides are ranked above the others. 0.5 is random.
+
+| Model (spatial cross-validation) | ROC-AUC | PR-AUC | Brier |
+|---|---|---|---|
+| Legacy terrain index (slope + TRI) | 0.443 | 0.173 | n/a |
+| **Random Forest (selected)** | **0.726** | **0.387** | **0.138** |
+| Histogram gradient boosting | 0.693 | 0.321 | 0.155 |
+| Logistic regression | 0.681 | 0.301 | 0.149 |
+
+Validation uses 5-fold `GroupKFold` over longitudinal corridors, so each fold is tested on an area the model did not train on. The Random Forest uses 26 static features.
+
+| Class split (of 737 zones) | Low | Moderate | High |
+|---|---|---|---|
+| Legacy index | 720 | 12 | 5 |
+| Random Forest | 442 | 184 | 111 |
+
+## Known limitations
+- **Not operational:** no field validation, siren integration or district authority sign-off.
+- **Seasonality:** rainfall baselines cover June–September only. Other months are flagged as off-season.
+- **Rainfall source mismatch:** across 1,098 monsoon zone-days in 2022, Open-Meteo averaged 16.19 mm/day and IMERG 11.09 mm/day (1.46×, r = 0.363). The optional bias toggle adjusts for the average gap, but does not make daily values match.
+- **Reporting bias:** landslide records cluster near roads and inhabited valleys, so scores partly reflect where landslides get reported.
+- **No rainfall trigger thresholds:** the inventory text has only 8 valid dates for Arunachal (50 for Northeast India), too few to derive them.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  subgraph Data["External & Cached Data"]
-    IMERG["NASA IMERG-Daily\n(2018-2022 Jun-Sep baseline)"]
-    OM["Open-Meteo API\n(Daily + 1d forecast, free)"]
-    GSI["GSI / Atlas Inventory\n(1,045 unique AP records)"]
-  end
-
-  subgraph Jobs["GitHub Actions (Free)"]
-    CRON["daily_ingest.yml\n(01:30 UTC / 07:00 IST)"]
-    CI["ci.yml\n(ruff + pytest + tsc + Playwright)"]
-  end
-
-  subgraph Cloud["Public Deployment (Free Tiers)"]
-    FE["React + TypeScript + Leaflet\n(Vercel Hobby CDN)"]
-    API["FastAPI Service\n(Render Free Docker)"]
-    DB["PostgreSQL + PostGIS\n(Neon Free, 1 GB, no expiry)"]
-    ALERT["Webhook / ntfy.sh\n(Test & threshold alerts)"]
-  end
-
-  IMERG -->|"737 zone CDFs\n(seed once)"| DB
-  GSI -->|"Spatial-CV RF\n(ml/susceptibility.py)"| DB
-  OM -->|"batched 0.1° grid\n(retries + fallback)"| CRON
+  IMERG["NASA IMERG baseline"] -->|seed once| DB[("PostgreSQL + PostGIS<br/>Neon")]
+  GSI["GSI / Atlas inventory<br/>1,045 unique AP records"] -->|model training| DB
+  OM["Open-Meteo"] --> CRON["GitHub Actions<br/>daily, 07:00 IST"]
   CRON --> DB
-  CRON --> ALERT
-  FE <-->|"HTTPS JSON/GeoJSON\n(gzip ~309 KB, ETag)"| API
-  API <-->|"SQLAlchemy + PostGIS\n(ST_Contains lookup)"| DB
+  CRON --> ALERT["Webhook / ntfy.sh"]
+  DB <--> API["FastAPI<br/>Render"]
+  API <--> FE["React + TypeScript + Leaflet<br/>Vercel"]
 ```
 
----
+## Run locally
 
-## Measured Model & Data Quality Results
-
-| Check | Result |
-|---|---|
-| Zones seeded | **737** (simplified GeoJSON: `1.21 MB → 309 KB` gzipped, `-74%`) |
-| Legacy terrain index (slope + TRI, median-clipped) | **ROC-AUC `0.4427`**, PR-AUC `0.1735` (720 LOW / 12 MOD / 5 HIGH) |
-| **Spatial-CV Random Forest** (`ml/susceptibility.py`, 26 static features, no rain) | **ROC-AUC `0.7258`** (5 corridors), PR-AUC `0.3870`, Brier `0.1378` (442 LOW / 184 MOD / 111 HIGH) |
-| IMERG vs Open-Meteo bias (1,098 Jun–Sep 2022 zone-days, `ml/bias_check.py`) | Open-Meteo avg **`16.19`** vs IMERG **`11.09` mm/day** (`+5.10 mm/day`, **`1.46×`**, `r=0.363`) |
-| GSI free-text date audit (`ml/dated_events_audit.py`) | **8** valid dates in Arunachal (15 slides), **50** in NE India (93 slides) — *too few for zone-specific empirical trigger thresholds* |
-
----
-
-## Quick Start (Fresh Clone)
-
-### Option A — One-command Docker Compose (PostgreSQL/PostGIS + API + Frontend)
+### Docker
 ```bash
 docker compose up --build
 ```
-- Frontend: `http://localhost:8080`
-- FastAPI docs: `http://localhost:8000/docs`
-- Health check: `http://localhost:8000/api/health`
+Frontend: `http://localhost:8080` · API docs: `http://localhost:8000/docs` · Health: `http://localhost:8000/api/health`
 
-### Option B — Native (No Docker Required, SQLite dev DB)
+### Without Docker (SQLite)
 ```bash
-# 1. Backend
+# Terminal 1: backend
 cd backend
 pip install -r requirements-dev.txt
 python -m app.seed
-python -m app.ingest          # real Open-Meteo daily run (~5–8s for 737 zones)
+python -m app.ingest
 uvicorn app.main:app --reload --port 8000
 
-# 2. Frontend (separate terminal)
+# Terminal 2: frontend (http://localhost:5173)
 cd frontend
 npm install
-VITE_API_URL=http://localhost:8000 npm run dev   # http://localhost:5173
+VITE_API_URL=http://localhost:8000 npm run dev
 ```
 
-### Run Tests & Science Scripts
+### Tests
 ```bash
 cd backend && ruff check app tests --ignore E501,B008 && pytest -q
 cd frontend && npm run build
-# Optional (requires outputs/zoning/ and cache/imerg_daily_arunachal/)
-python ml/dated_events_audit.py
-python ml/bias_check.py
-python ml/susceptibility.py
 ```
 
----
+### Analysis scripts (optional)
+Run from the repository root. These require `outputs/zoning/` and `cache/imerg_daily_arunachal/`.
+```bash
+python ml/susceptibility.py
+python ml/bias_check.py
+python ml/dated_events_audit.py
+```
 
-## Demo Steps (2 Minutes)
-1. Open the app — point out the **Research Prototype** banner and (outside Jun–Sep) the **Off-Season** notice.
-2. In **Live Daily** mode, inspect today's real Open-Meteo observation date and tap **Tawang** or **Itanagar** to demonstrate PostGIS/spatial point-in-zone lookup + mini CDF bar chart.
-3. Toggle **Susceptibility Source** between **Legacy Index** (720/737 LOW) and **Spatial-CV RF** (442 LOW / 184 MOD / 111 HIGH) on the **Susceptibility** map layer.
-4. Switch to **Scenario Sim → Extreme (P95)** to show clearly labeled simulated storm escalation.
-5. Open **Model & Data Honesty** (spatial-CV ROC-AUC, IMERG vs Open-Meteo `1.46×` bias factor, GSI dated-events audit) and **Operations & Test Alert** (run ledger + one-click test alert).
+## Deployment (free tiers)
+1. **Neon:** create a project and copy its `DATABASE_URL` (with `sslmode=require`).
+2. **GitHub Secrets:** add `DATABASE_URL` and optionally `ALERT_WEBHOOK_URL`, then run **Daily Rainfall Ingestion** once.
+3. **Render:** deploy `render.yaml` and set `DATABASE_URL` and `CORS_ORIGINS`.
+4. **Vercel:** set the root directory to `frontend/` and set `VITE_API_URL` to your Render URL.
 
----
-
-## Free-Tier Deployment Checklist
-1. **Neon (Postgres + PostGIS):** Create free project → copy `DATABASE_URL` (`postgresql://...?sslmode=require`).
-2. **GitHub Secrets:** Add `DATABASE_URL` and optional `ALERT_WEBHOOK_URL` (e.g., `https://ntfy.sh/<topic>`), then trigger **Daily Rainfall Ingestion** manually once.
-3. **Render (FastAPI):** Deploy Blueprint (`render.yaml`), set `DATABASE_URL` and `CORS_ORIGINS=<your-vercel-url>`.
-4. **Vercel (Frontend):** Import repo with Root Directory `frontend/`, set `VITE_API_URL=<your-render-url>`.
-
----
-
-## Known Limitations
-- **Not an official warning system** — no field validation, siren integration, or district authority sign-off.
-- **Seasonality:** Historical IMERG CDFs only cover **June–September (2018–2022)**; winter/pre-monsoon comparisons are flagged as off-season.
-- **Source difference:** Live rainfall (Open-Meteo NWP/ERA5) averages **`1.46×`** NASA IMERG during monsoon; UI provides an explicit bias-adjustment toggle rather than hiding the gap.
-- **Reporting bias:** Landslide inventory points cluster near roads and inhabited valleys, so ML susceptibility scores partially reflect reporting density.
-- **Insufficient dated events:** Only 8 distinct valid calendar dates exist in Arunachal free text (2 overlapping our 2018–2022 IMERG archive), so empirical rainfall-trigger thresholds are **not** claimed.
-- **Free-tier cold starts:** Render Free sleeps after 15 min idle (~30–60s wake-up); frontend displays a wake-up notice, retries automatically, and offers an explicit offline snapshot fallback.
-
-See `docs/decisions.md` for architecture decisions and `docs/interview.md` for the 3-minute demo script and Q&A.
+Design decisions are in [`docs/decisions.md`](docs/decisions.md).
